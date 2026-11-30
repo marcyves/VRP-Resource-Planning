@@ -67,6 +67,15 @@
                 <x-text-input id="tax_amount" name="tax_amount" type="number" step="0.01" min="0" max="100" :value="old('tax_amount', $expense->tax_amount ?? 20)" />
             </div>
 
+            <div class="form-group treasury-vat-non-recoverable">
+                <label class="treasury-checkbox">
+                    <input type="hidden" name="vat_non_recoverable" value="0">
+                    <input type="checkbox" name="vat_non_recoverable" value="1" @checked(old('vat_non_recoverable', $expense->vat_non_recoverable))>
+                    {{ __('messages.vat_non_recoverable') }}
+                </label>
+                <p class="form-hint">{{ __('messages.vat_non_recoverable_help') }}</p>
+            </div>
+
             <div class="form-group">
                 <x-input-label for="category" :value="__('messages.category')" />
                 <x-text-input id="category" name="category" type="text" list="expense-categories" :value="old('category', $expense->category)" />

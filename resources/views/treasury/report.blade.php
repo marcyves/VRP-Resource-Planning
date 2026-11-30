@@ -9,10 +9,8 @@
 
     <section>
         @php
-            $taxRate = fn ($expense) => (float) ($expense->tax_amount ?? 20);
-            $amountHt = fn ($expense) => $expense->amount / (1 + ($taxRate($expense) / 100));
-            $totalTtc = $expenseReport->expenses->sum('amount');
-            $totalHt = $expenseReport->expenses->sum(fn ($expense) => $amountHt($expense));
+            $totalTtc = $expenseReport->expenses->sum(fn ($expense) => $expense->amountTtc());
+            $totalHt = $expenseReport->expenses->sum(fn ($expense) => $expense->amountHt());
         @endphp
 
         <header class="treasury-section-header">
@@ -93,9 +91,15 @@
                         <td>{{ $expense->label }}</td>
                         <td>{{ $expense->vendor }}</td>
                         <td>{{ $expense->category }}</td>
-                        <td class="money">@money($amountHt($expense))</td>
-                        <td class="money">{{ number_format($taxRate($expense), 2) }}%</td>
-                        <td class="money">@money($expense->amount)</td>
+                        <td class="money">@money($expense->amountHt())</td>
+                        <td class="money">
+                            @if ($expense->vatIsNonRecoverable())
+                                <span class="treasury-vat-nr" title="{{ __('messages.vat_non_recoverable') }}">{{ __('messages.vat_non_recoverable_short') }}</span>
+                            @else
+                                {{ number_format($expense->taxRate(), 2) }}%
+                            @endif
+                        </td>
+                        <td class="money">@money($expense->amountTtc())</td>
                         <td>{{ $expense->is_recurring ? __('messages.yes') : __('messages.no') }}</td>
                         @if(Auth::user()->getMode() == "Edit" && $expenseReport->status === 'draft')
                         <td class="card-actions">

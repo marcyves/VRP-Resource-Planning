@@ -937,3 +937,12 @@ main form.bank-match-form {
     color: var(--text-heading);
     font-weight: 600;
 }
+
+.treasury-vat-non-recoverable .treasury-checkbox {
+    margin-bottom: var(--spacing-1);
+}
+
+.treasury-vat-nr {
+    color: var(--text-secondary);
+    font-weight: 600;
+}

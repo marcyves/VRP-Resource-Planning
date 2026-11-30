@@ -20,12 +20,17 @@ class Expense extends Model
         'vendor',
         'amount',
         'tax_amount',
+        'vat_non_recoverable',
         'category',
         'payment_method',
         'is_recurring',
         'recurring_frequency',
         'recurring_until',
         'notes',
+    ];
+
+    protected $casts = [
+        'vat_non_recoverable' => 'boolean',
     ];
 
     public function company(): BelongsTo
@@ -41,5 +46,35 @@ class Expense extends Model
     public function bankReconciliation(): MorphOne
     {
         return $this->morphOne(BankReconciliation::class, 'reconcilable');
+    }
+
+    public function taxRate(): float
+    {
+        return (float) ($this->tax_amount ?? 20);
+    }
+
+    public function vatIsNonRecoverable(): bool
+    {
+        return (bool) $this->vat_non_recoverable;
+    }
+
+    public function amountTtc(): float
+    {
+        return round((float) $this->amount, 2);
+    }
+
+    /** HT for reports: TTC when VAT is not recoverable. */
+    public function amountHt(): float
+    {
+        if ($this->vatIsNonRecoverable()) {
+            return $this->amountTtc();
+        }
+
+        $rate = $this->taxRate();
+        if ($rate <= 0) {
+            return $this->amountTtc();
+        }
+
+        return round($this->amountTtc() / (1 + ($rate / 100)), 2);
     }
 }
