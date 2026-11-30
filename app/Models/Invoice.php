@@ -199,15 +199,18 @@ class Invoice extends Model
             return self::$planningTotalHtCache[$key];
         }
 
-        $this->loadMissing('school.company');
-        if (! $this->school) {
+        // Treasury / school lists join `schools.name as school`, so $this->school is a
+        // string. Nested loadMissing('school.company') then calls relationLoaded() on it.
+        // The prefix lives on invoices.company_id, same as hasLinkedSessions().
+        $this->loadMissing('company');
+        if (! $this->company) {
             self::$planningTotalHtCache[$key] = null;
 
             return null;
         }
 
         $date = Carbon::parse($this->bill_date);
-        $invoiceName = ($this->school->company->bill_prefix ?? '').$this->id;
+        $invoiceName = ($this->company->bill_prefix ?? '').$this->id;
 
         [, $ht] = Tools::getInvoiceDetails(
             $this->school_id,
