@@ -69,16 +69,35 @@ Alpine stores: `createDeleteStore()` in `resources/js/delete-store.js` (`groupDe
 
 ## Public marketing canvas
 
-Guest surfaces share `resources/views/layouts/marketing.blade.php`. Visual source of truth: root `DESIGN.md` (and `.impeccable/design.json`). Product scope: `PRODUCT.md` — design priority is the **unauthenticated prospect**.
+Guest surfaces share `resources/views/layouts/marketing.blade.php` (`x-marketing-layout`). Visual source of truth: root `DESIGN.md` (and `.impeccable/design.json`). Product scope: `PRODUCT.md` — design priority is the **unauthenticated prospect**.
 
-| Surface | Route / component | Layout |
-|---------|-------------------|--------|
-| Landing | `/` (`welcome`) → `welcome.blade.php` | `x-marketing-layout` (full width) |
-| Login, password, register | Breeze auth views | `x-guest-layout` |
-| Account request | `/demande-acces` | `x-guest-layout` |
-| Maintenance | `maintenance.blade.php` | `x-guest-layout` |
+The public site is a small set of routes, not one long page. `WelcomeController` renders them. Home still contains the section ids `#fonctionnalites`, `#tarifs`, and `#a-propos`; the header and footer link to the named routes.
 
-Signed-in visitors hitting `/` are redirected by `WelcomeController` to `User::homePath()` (`/home`, or `/super-admin/companies` for a super admin).
+| Surface | Route | Name | View |
+|---------|-------|------|------|
+| Home | `/` | `welcome` | `welcome.blade.php` |
+| Features | `/fonctionnalites` | `marketing.product` | `marketing/product.blade.php` |
+| Pricing | `/tarifs` | `marketing.pricing` | `marketing/pricing.blade.php` |
+| About | `/a-propos` | `marketing.about` | `marketing/about.blade.php` |
+| Legal | `/mentions-legales` | `marketing.legal` | `marketing/legal.blade.php` |
+| Language | `GET /langue/{fr\|en\|it}` | `locale.switch` | redirect (no view) |
+| Login, password, register | Breeze auth views | — | `x-guest-layout` (`narrow`) |
+| Account request | `/demande-acces` | `account-request.create` | `x-guest-layout` (`narrow`) |
+| Maintenance | `maintenance.blade.php` | — | `x-guest-layout` (`narrow`) |
+
+Shared partials under `resources/views/marketing/partials/`: `feature-grid`, `pricing-offer`, `screens`, `cta-band`. Legal is in the footer only; the header menu is Features, Pricing, About.
+
+Only `WelcomeController::index` (`GET /`) redirects a signed-in user, to `User::homePath()` (`/home`, or `/super-admin/companies` for a super admin). Features, pricing, about, and legal render for a signed-in session as well.
+
+`x-guest-layout` forces `narrow`. That hides `.marketing-menu`. The locale links, theme toggle, and login / request-access actions stay.
+
+### Guest language
+
+`SetGuestLocale` sits on the `web` group, after `StartSession`. For a guest, a `session('locale')` in `config('terminology.base_locales')` (`fr`, `en`, `it`) becomes `App::setLocale`. An authenticated request skips the middleware.
+
+`WelcomeController::locale` stores that session value and redirects back (fallback `route('welcome')`). The route `whereIn` and `abort_unless` both reject anything outside `fr|en|it` (**404**).
+
+These pages do **not** run `SetTerminologyLocale`. Copy stays in `resources/lang/{fr,en,it}/messages.php` (`landing_*`). `TERMINOLOGY_PROFILE` and the company overlays (`fr_consulting`, `fr_medical`, …) do not apply. A signed-in click on the switcher still writes `session('locale')`; the next request ignores it. Tenant screens keep `APP_LOCALE` plus the company profile — [phase-1-terminology.md](phase-1-terminology.md#public-pages-guests).
 
 ### Constraints (verified in code + `LandingPageTest`)
 
@@ -87,6 +106,7 @@ Signed-in visitors hitting `/` are redirected by `WelcomeController` to `User::h
 | Wordmark chrome | Header shows `config('app.name')` only. Do **not** restore `marketing-brand__logo` or `public/images/VRP.jpeg` as a header mark |
 | No eyebrow | `messages.landing_eyebrow` still exists in lang files but is unused; the hero title stands alone |
 | Skip link | `.marketing-skip` → `#main-content` is required |
+| Header in flow | `.marketing-header` is `position: relative` (z-index 50). Sticky positioning and `backdrop-filter` on this bar painted over the `/tarifs` offer. Leave both off |
 | Shared theme | Marketing header toggle uses the same `vrp-theme` localStorage key as the signed-in shell |
 | Canvas invert | Dark-theme header/hero primaries flip to paper-on-ink; the closing CTA band stays light-on-navy in **every** theme |
 | Isolated regions | `body.marketing-page .marketing-main > section` must not inherit signed-in panel/list chrome |
@@ -94,6 +114,8 @@ Signed-in visitors hitting `/` are redirected by `WelcomeController` to `User::h
 | Hero illustration | `public/images/VRP-login.jpg` is an image, not a mark (`aria-hidden`) |
 | Social preview leftover | `x-metas` still sets itemprop / twitter:image to `http://vrp.xdm-consulting.fr/images/VRP.jpeg`. That is **not** header chrome |
 | Unused guest layout | `resources/views/layouts/guest.blade.php` still embeds `VRP.jpeg`; live guest pages use `layouts/marketing.blade.php` |
+
+`/`, the four marketing routes, guest `/login`, and `/demande-acces` record a visit (`landing.traffic`). `GET /langue/…` does not. How `page` and `landing_path` differ: [platform-administration.md](platform-administration.md#landing-traffic-platform).
 
 Coverage: `tests/Feature/LandingPageTest.php`. Account-request mail behaviour: [platform-administration.md](platform-administration.md#account-request-demande-acces).
 

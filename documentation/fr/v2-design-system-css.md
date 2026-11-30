@@ -69,16 +69,35 @@ Stores Alpine : `createDeleteStore()` dans `resources/js/delete-store.js` (`grou
 
 ## Canvas marketing public
 
-Les pages invitées partagent `resources/views/layouts/marketing.blade.php`. Source visuelle : `DESIGN.md` à la racine (et `.impeccable/design.json`). Périmètre produit : `PRODUCT.md` — la priorité design est le **prospect non authentifié**.
+Les pages invitées partagent `resources/views/layouts/marketing.blade.php` (`x-marketing-layout`). Source visuelle : `DESIGN.md` à la racine (et `.impeccable/design.json`). Périmètre produit : `PRODUCT.md` — la priorité design est le **prospect non authentifié**.
 
-| Surface | Route / composant | Layout |
-|---------|-------------------|--------|
-| Landing | `/` (`welcome`) → `welcome.blade.php` | `x-marketing-layout` (pleine largeur) |
-| Login, mot de passe, register | Vues Breeze | `x-guest-layout` |
-| Demande de compte | `/demande-acces` | `x-guest-layout` |
-| Maintenance | `maintenance.blade.php` | `x-guest-layout` |
+Le site public est un petit ensemble de routes, pas une seule page longue. `WelcomeController` les rend. L’accueil garde les ancres `#fonctionnalites`, `#tarifs` et `#a-propos` ; l’en-tête et le pied lient les routes nommées.
 
-Un visiteur déjà connecté sur `/` est redirigé par `WelcomeController` vers `User::homePath()` (`/home`, ou `/super-admin/companies` pour un super admin).
+| Surface | Route | Nom | Vue |
+|---------|-------|-----|-----|
+| Accueil | `/` | `welcome` | `welcome.blade.php` |
+| Fonctionnalités | `/fonctionnalites` | `marketing.product` | `marketing/product.blade.php` |
+| Tarifs | `/tarifs` | `marketing.pricing` | `marketing/pricing.blade.php` |
+| À propos | `/a-propos` | `marketing.about` | `marketing/about.blade.php` |
+| Mentions légales | `/mentions-legales` | `marketing.legal` | `marketing/legal.blade.php` |
+| Langue | `GET /langue/{fr\|en\|it}` | `locale.switch` | redirection (pas de vue) |
+| Login, mot de passe, register | Vues Breeze | — | `x-guest-layout` (`narrow`) |
+| Demande de compte | `/demande-acces` | `account-request.create` | `x-guest-layout` (`narrow`) |
+| Maintenance | `maintenance.blade.php` | — | `x-guest-layout` (`narrow`) |
+
+Partials communs dans `resources/views/marketing/partials/` : `feature-grid`, `pricing-offer`, `screens`, `cta-band`. Les mentions légales sont seulement dans le pied ; le menu d’en-tête est Fonctionnalités, Tarifs, À propos.
+
+Seul `WelcomeController::index` (`GET /`) redirige un utilisateur connecté, vers `User::homePath()` (`/home`, ou `/super-admin/companies` pour un super admin). Fonctionnalités, tarifs, à propos et mentions légales s’affichent aussi avec une session connectée.
+
+`x-guest-layout` force `narrow`. Cela masque `.marketing-menu`. Les liens de langue, la bascule de thème et les actions connexion / demande d’accès restent.
+
+### Langue invité
+
+`SetGuestLocale` est dans le groupe `web`, après `StartSession`. Pour un invité, un `session('locale')` présent dans `config('terminology.base_locales')` (`fr`, `en`, `it`) devient `App::setLocale`. Une requête authentifiée ignore ce middleware.
+
+`WelcomeController::locale` enregistre cette valeur de session et redirige en arrière (repli `route('welcome')`). Le `whereIn` de la route et `abort_unless` rejettent tout ce qui n’est pas `fr|en|it` (**404**).
+
+Ces pages n’exécutent **pas** `SetTerminologyLocale`. La copie reste dans `resources/lang/{fr,en,it}/messages.php` (`landing_*`). `TERMINOLOGY_PROFILE` et les surcharges entreprise (`fr_consulting`, `fr_medical`, …) ne s’appliquent pas. Un clic connecté sur le sélecteur écrit quand même `session('locale')` ; la requête suivante l’ignore. Les écrans métier gardent `APP_LOCALE` plus le profil entreprise — [phase-1-terminologie.md](phase-1-terminologie.md#pages-publiques-invités).
 
 ### Contraintes (code + `LandingPageTest`)
 
@@ -87,6 +106,7 @@ Un visiteur déjà connecté sur `/` est redirigé par `WelcomeController` vers 
 | Chrome wordmark | L’en-tête affiche seulement `config('app.name')`. Ne **pas** réintroduire `marketing-brand__logo` ni `public/images/VRP.jpeg` comme marque d’en-tête |
 | Pas d’eyebrow | `messages.landing_eyebrow` existe encore dans les fichiers de langue mais n’est pas utilisé ; le titre hero est seul |
 | Skip link | `.marketing-skip` → `#main-content` est obligatoire |
+| En-tête dans le flux | `.marketing-header` est `position: relative` (z-index 50). Un positionnement sticky et un `backdrop-filter` sur cette barre la peignaient par-dessus l’offre `/tarifs`. Laisser les deux désactivés |
 | Thème partagé | La bascule d’en-tête marketing utilise la même clé `vrp-theme` que la coque connectée |
 | Inversion canvas | En thème sombre, les primaires header/hero passent papier-sur-encre ; la bande CTA finale reste clair-sur-navy **dans tous les thèmes** |
 | Régions isolées | `body.marketing-page .marketing-main > section` ne doit pas hériter du chrome panneaux/listes de l’app |
@@ -94,6 +114,8 @@ Un visiteur déjà connecté sur `/` est redirigé par `WelcomeController` vers 
 | Illustration hero | `public/images/VRP-login.jpg` est une image, pas une marque (`aria-hidden`) |
 | Aperçu social résiduel | `x-metas` pointe encore itemprop / twitter:image vers `http://vrp.xdm-consulting.fr/images/VRP.jpeg`. Ce n’est **pas** le chrome d’en-tête |
 | Layout guest inutilisé | `resources/views/layouts/guest.blade.php` embarque encore `VRP.jpeg` ; les pages invitées en prod utilisent `layouts/marketing.blade.php` |
+
+`/`, les quatre routes marketing, `/login` invité et `/demande-acces` enregistrent une visite (`landing.traffic`). `GET /langue/…` ne l’enregistre pas. Écart entre `page` et `landing_path` : [administration-plateforme.md](administration-plateforme.md#trafic-landing-plateforme).
 
 Couverture : `tests/Feature/LandingPageTest.php`. Mail de demande de compte : [administration-plateforme.md](administration-plateforme.md#demande-de-compte-demande-acces).
 

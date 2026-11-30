@@ -7,7 +7,7 @@
 | Variable | Défaut | Rôle |
 |----------|--------|------|
 | `APP_LOCALE` | `fr` | Langue de base (`fr`, `en`, `it`) |
-| `TERMINOLOGY_PROFILE` | `education` | Profil pour invités / sans entreprise |
+| `TERMINOLOGY_PROFILE` | `education` | Profil de repli quand `TerminologyLocale::resolve()` n’a pas d’entreprise (`education`, `consulting`, `medical`). Les pages publiques ne l’appellent pas |
 | `VRP_ALLOW_REGISTRATION` | `false` | Inscription publique `/register` |
 | `VRP_ACCOUNT_REQUEST_EMAIL` | `MAIL_FROM_ADDRESS` si la clé est **absente** | Boîte de `/demande-acces`. Un `VRP_ACCOUNT_REQUEST_EMAIL=` vide dans `.env` **ne** bascule **pas** (chaîne vide = valeur définie) : le formulaire réussit, mais `AccountRequestController` journalise une `RuntimeException` et n’envoie pas de mail |
 | `E_INVOICE_PLATFORM` | *(absent)* | `superpdp` pour SuperPDP ; sinon driver Null. Laisser absent sur les locataires live. |
@@ -25,6 +25,8 @@
 | `SUPERPDP_SANDBOX_CLIENT_ID` / `SUPERPDP_SANDBOX_CLIENT_SECRET` | — | OAuth sandbox si `SUPERPDP_ENV=sandbox` |
 | `SUPERPDP_ACCESS_TOKEN` | — | Bearer optionnel (sans OAuth) |
 | `SUPERPDP_WEBHOOK_SECRET` | — | Repli HMAC optionnel ; préférer super-admin → Facturation électronique. Secret absent → webhook **401** |
+| `LANDING_TRAFFIC_ENABLED` | `true` | `false` n’écrit plus de lignes `landing_visits`. L’usage authentifié n’est jamais stocké |
+| `LANDING_TRAFFIC_TIMEZONE` | `Europe/Rome` | Fuseau d’affichage de `/super-admin/landing-traffic`. Les lignes restent en UTC |
 
 Exemple `.env.example` :
 
@@ -41,6 +43,8 @@ VRP_ALLOW_REGISTRATION=false
 Runbook facturation électronique : [facturation-electronique.md](facturation-electronique.md).
 
 > Connecté : `companies.terminology_profile` **prime** sur `TERMINOLOGY_PROFILE`.
+
+Le marketing public, le login et `/demande-acces` n’exécutent pas `SetTerminologyLocale`. Un invité suit `APP_LOCALE` jusqu’à ce que `GET /langue/{fr|en|it}` enregistre `session('locale')` (`SetGuestLocale`). Ce choix ne charge pas les fichiers `*_consulting` ou `*_medical`, et une session connectée l’ignore. Voir [Phase 1](phase-1-terminologie.md#pages-publiques-invités).
 
 ## Super administrateur plateforme
 
