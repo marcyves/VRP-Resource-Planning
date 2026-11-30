@@ -25,8 +25,8 @@
 | `SUPERPDP_SANDBOX_CLIENT_ID` / `SUPERPDP_SANDBOX_CLIENT_SECRET` | — | OAuth sandbox si `SUPERPDP_ENV=sandbox` |
 | `SUPERPDP_ACCESS_TOKEN` | — | Bearer optionnel (sans OAuth) |
 | `SUPERPDP_WEBHOOK_SECRET` | — | Repli HMAC optionnel ; préférer super-admin → Facturation électronique. Secret absent → webhook **401** |
-| `LANDING_TRAFFIC_ENABLED` | `true` | `false` n’écrit plus de lignes `landing_visits`. L’usage authentifié n’est jamais stocké |
-| `LANDING_TRAFFIC_TIMEZONE` | `Europe/Rome` | Fuseau d’affichage de `/super-admin/landing-traffic`. Les lignes restent en UTC |
+| `LANDING_TRAFFIC_ENABLED` | `true` | Journal first-party des routes marketing publiques, du login invité et de la demande de compte. `false` n’enregistre rien |
+| `LANDING_TRAFFIC_TIMEZONE` | `Europe/Rome` | Fuseau d’affichage de `/super-admin/landing-traffic`. Les timestamps stockés restent en UTC |
 
 Exemple `.env.example` :
 
@@ -44,6 +44,7 @@ Runbook facturation électronique : [facturation-electronique.md](facturation-el
 
 > Connecté : `companies.terminology_profile` **prime** sur `TERMINOLOGY_PROFILE`.
 
+Les invités basculent `fr` / `en` / `it` depuis l’en-tête public (`GET /langue/{locale}` → `session('locale')`). Cela ne change pas la langue d’une entreprise connectée. Voir [Langue des invités](v2-design-system-css.md#langue-des-invités).
 Le marketing public, le login et `/demande-acces` n’exécutent pas `SetTerminologyLocale`. Un invité suit `APP_LOCALE` jusqu’à ce que `GET /langue/{fr|en|it}` enregistre `session('locale')` (`SetGuestLocale`). Ce choix ne charge pas les fichiers `*_consulting` ou `*_medical`, et une session connectée l’ignore. Voir [Phase 1](phase-1-terminologie.md#pages-publiques-invités).
 
 ## Super administrateur plateforme

@@ -71,46 +71,55 @@ Stores Alpine : `createDeleteStore()` dans `resources/js/delete-store.js` (`grou
 
 Les pages invitées partagent `resources/views/layouts/marketing.blade.php` (`x-marketing-layout`). Source visuelle : `DESIGN.md` à la racine (et `.impeccable/design.json`). Périmètre produit : `PRODUCT.md` — la priorité design est le **prospect non authentifié**.
 
-Le site public est un petit ensemble de routes, pas une seule page longue. `WelcomeController` les rend. L’accueil garde les ancres `#fonctionnalites`, `#tarifs` et `#a-propos` ; l’en-tête et le pied lient les routes nommées.
+Le site public est un petit jeu de routes réelles (`WelcomeController`), plus une seule page à ancres d’en-tête. L’accueil garde des sections courtes qui renvoient vers ces routes.
 
-| Surface | Route | Nom | Vue |
-|---------|-------|-----|-----|
-| Accueil | `/` | `welcome` | `welcome.blade.php` |
-| Fonctionnalités | `/fonctionnalites` | `marketing.product` | `marketing/product.blade.php` |
-| Tarifs | `/tarifs` | `marketing.pricing` | `marketing/pricing.blade.php` |
-| À propos | `/a-propos` | `marketing.about` | `marketing/about.blade.php` |
-| Mentions légales | `/mentions-legales` | `marketing.legal` | `marketing/legal.blade.php` |
-| Langue | `GET /langue/{fr\|en\|it}` | `locale.switch` | redirection (pas de vue) |
-| Login, mot de passe, register | Vues Breeze | — | `x-guest-layout` (`narrow`) |
-| Demande de compte | `/demande-acces` | `account-request.create` | `x-guest-layout` (`narrow`) |
-| Maintenance | `maintenance.blade.php` | — | `x-guest-layout` (`narrow`) |
+| Surface | Route | Vue | Layout |
+|---------|-------|-----|--------|
+| Accueil | `/` (`welcome`) | `welcome.blade.php` | `x-marketing-layout` |
+| Produit | `/fonctionnalites` (`marketing.product`) | `marketing/product.blade.php` | idem, avec `$title` |
+| Tarifs | `/tarifs` (`marketing.pricing`) | `marketing/pricing.blade.php` | idem |
+| À propos | `/a-propos` (`marketing.about`) | `marketing/about.blade.php` | idem |
+| Mentions | `/mentions-legales` (`marketing.legal`) | `marketing/legal.blade.php` | idem, sans bande CTA |
+| Login, mot de passe, register | Vues Breeze | `x-guest-layout` (`narrow=true`) | |
+| Demande de compte | `/demande-acces` | `x-guest-layout` | |
+| Maintenance | `maintenance.blade.php` | `x-guest-layout` | |
 
-Partials communs dans `resources/views/marketing/partials/` : `feature-grid`, `pricing-offer`, `screens`, `cta-band`. Les mentions légales sont seulement dans le pied ; le menu d’en-tête est Fonctionnalités, Tarifs, À propos.
+Seul `/` redirige un visiteur déjà connecté (`WelcomeController::index` → `User::homePath()` : `/home`, ou `/super-admin/companies` pour un super admin). Produit, tarifs, à propos et mentions restent accessibles une fois connecté.
 
-Seul `WelcomeController::index` (`GET /`) redirige un utilisateur connecté, vers `User::homePath()` (`/home`, ou `/super-admin/companies` pour un super admin). Fonctionnalités, tarifs, à propos et mentions légales s’affichent aussi avec une session connectée.
+### Ordre des sections d’accueil
 
-`x-guest-layout` force `narrow`. Cela masque `.marketing-menu`. Les liens de langue, la bascule de thème et les actions connexion / demande d’accès restent.
+`LandingPageTest` fige cet ordre. Le hero est en premier et ne contient que `VRP-login.jpg` — les captures produit n’y sont pas.
 
-### Langue invité
+1. Hero — titre, chapô, ligne de confiance, demande de compte, connexion, lien vers `/fonctionnalites`
+2. Comparatif avant / après
+3. Trois étapes (agenda, facturation, trésorerie)
+4. `#captures` — scène Alpine, `landing-agenda.jpg` / `landing-treasury.jpg` (`marketing/partials/screens.blade.php`)
+5. `#fonctionnalites` — six cartes, puis un lien vers la page produit
+6. Secteurs (formation, conseil, médical) et trois personas
+7. `#tarifs` — partial d’offre partagé, puis un lien vers `/tarifs`
+8. Teaser `#a-propos`, puis la bande CTA
 
-`SetGuestLocale` est dans le groupe `web`, après `StartSession`. Pour un invité, un `session('locale')` présent dans `config('terminology.base_locales')` (`fr`, `en`, `it`) devient `App::setLocale`. Une requête authentifiée ignore ce middleware.
+`/fonctionnalites` liste huit modules (agenda, activité, facturation, dépenses, banque, documents, vocabulaire, tenants) et réinclut les captures. `/tarifs` réutilise `marketing/partials/pricing-offer.blade.php` et ajoute six FAQ en `<details>`. À propos couvre le produit, l’éditeur (XDM Consulting) et la licence. Les mentions couvrent éditeur, hébergement, vie privée, propriété intellectuelle et contact.
 
-`WelcomeController::locale` enregistre cette valeur de session et redirige en arrière (repli `route('welcome')`). Le `whereIn` de la route et `abort_unless` rejettent tout ce qui n’est pas `fr|en|it` (**404**).
+Le menu central (`.marketing-menu`) pointe vers ces routes. Il est omis quand le layout est `narrow`. Sous 640 px, le menu et `.marketing-nav__link` disparaissent ; le wordmark, les codes de langue, le thème et le bouton compact de demande de compte restent.
 
-Ces pages n’exécutent **pas** `SetTerminologyLocale`. La copie reste dans `resources/lang/{fr,en,it}/messages.php` (`landing_*`). `TERMINOLOGY_PROFILE` et les surcharges entreprise (`fr_consulting`, `fr_medical`, …) ne s’appliquent pas. Un clic connecté sur le sélecteur écrit quand même `session('locale')` ; la requête suivante l’ignore. Les écrans métier gardent `APP_LOCALE` plus le profil entreprise — [phase-1-terminologie.md](phase-1-terminologie.md#pages-publiques-invités).
+### Langue des invités
+
+`GET /langue/{locale}` (`locale.switch`, `fr` | `en` | `it`) enregistre `session('locale')` et revient en arrière (`route('welcome')` s’il n’y a pas d’URL précédente). `SetGuestLocale` est dans le groupe `web` et n’applique cette session que si la requête n’a **pas** d’utilisateur. Une entreprise connectée garde `SetTerminologyLocale`. Cliquer EN une fois connecté écrit quand même la clé de session ; elle prend effet après déconnexion. Les codes autorisés sont `config('terminology.base_locales')`. Sans locale de session, les invités utilisent `APP_LOCALE`.
 
 ### Contraintes (code + `LandingPageTest`)
 
 | Règle | Détail |
 |-------|--------|
 | Chrome wordmark | L’en-tête affiche seulement `config('app.name')`. Ne **pas** réintroduire `marketing-brand__logo` ni `public/images/VRP.jpeg` comme marque d’en-tête |
+| En-tête dans le flux | `.marketing-header` est en `position: relative`, **sans** `backdrop-filter`. Un chrome sticky peignait cette barre par-dessus l’offre `/tarifs` (`.marketing-pricing__offer` est aussi `position: relative`). Ne pas remettre le sticky |
 | Pas d’eyebrow | `messages.landing_eyebrow` existe encore dans les fichiers de langue mais n’est pas utilisé ; le titre hero est seul |
 | Skip link | `.marketing-skip` → `#main-content` est obligatoire |
 | En-tête dans le flux | `.marketing-header` est `position: relative` (z-index 50). Un positionnement sticky et un `backdrop-filter` sur cette barre la peignaient par-dessus l’offre `/tarifs`. Laisser les deux désactivés |
 | Thème partagé | La bascule d’en-tête marketing utilise la même clé `vrp-theme` que la coque connectée |
 | Inversion canvas | En thème sombre, les primaires header/hero passent papier-sur-encre ; la bande CTA finale reste clair-sur-navy **dans tous les thèmes** |
 | Régions isolées | `body.marketing-page .marketing-main > section` ne doit pas hériter du chrome panneaux/listes de l’app |
-| Copie | Uniquement `messages.landing_*` — bloc tarif dédié (0 € le premier mois, puis 10 € / mois) ; pas de témoignages ni logos clients inventés |
+| Copie | Uniquement `messages.landing_*` — bloc tarif (0 € le premier mois, puis 10 € / mois) ; pas de témoignages ni logos clients inventés |
 | Illustration hero | `public/images/VRP-login.jpg` est une image, pas une marque (`aria-hidden`) |
 | Aperçu social résiduel | `x-metas` pointe encore itemprop / twitter:image vers `http://vrp.xdm-consulting.fr/images/VRP.jpeg`. Ce n’est **pas** le chrome d’en-tête |
 | Layout guest inutilisé | `resources/views/layouts/guest.blade.php` embarque encore `VRP.jpeg` ; les pages invitées en prod utilisent `layouts/marketing.blade.php` |

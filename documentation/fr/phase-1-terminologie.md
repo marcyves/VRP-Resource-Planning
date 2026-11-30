@@ -39,8 +39,8 @@ Détail : [v2-design-system-css.md](v2-design-system-css.md#langue-invité).
 
 ### Middleware
 
-- `App\Http\Middleware\SetTerminologyLocale` — routes métier `auth` dans `routes/web.php` (pas le groupe super-admin, pas le site public)
-- `App\Http\Middleware\SetGuestLocale` — chaque requête `web` ; sans effet si un utilisateur est connecté
+- `App\Http\Middleware\SetTerminologyLocale` — groupe `auth` dans `routes/web.php`. Libellés une fois connecté.
+- `App\Http\Middleware\SetGuestLocale` — groupe `web`, **invités seulement**. Lit `session('locale')` si elle est dans `config('terminology.base_locales')` (`fr`, `en`, `it`). L’en-tête public pose cette clé via `GET /langue/{locale}`. Il ne s’exécute pas pour un utilisateur connecté, et il n’applique pas de profil terminologique.
 
 ### Fichiers de langue
 

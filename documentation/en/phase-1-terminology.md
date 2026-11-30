@@ -39,8 +39,8 @@ Detail: [v2-design-system-css.md](v2-design-system-css.md#guest-language).
 
 ### Middleware
 
-- `App\Http\Middleware\SetTerminologyLocale` — tenant `auth` routes in `routes/web.php` (not the super-admin group, not the public site)
-- `App\Http\Middleware\SetGuestLocale` — every `web` request; no-op when a user is logged in
+- `App\Http\Middleware\SetTerminologyLocale` — `auth` route group in `routes/web.php`. Signed-in labels.
+- `App\Http\Middleware\SetGuestLocale` — `web` group, **guests only**. Reads `session('locale')` when it is one of `config('terminology.base_locales')` (`fr`, `en`, `it`). The public header sets that key via `GET /langue/{locale}`. It does not run for a signed-in user, and it does not apply a terminology profile.
 
 ### Language files
 
