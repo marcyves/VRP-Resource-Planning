@@ -9,6 +9,11 @@
         $prefillHt = old('amount_ht', $total_amount > 0 ? number_format((float) $total_amount, 2, '.', '') : '');
         $prefillTtc = old('amount_ttc', $total_amount > 0 ? number_format((float) $total_amount * $vatMultiplier, 2, '.', '') : '');
         $prefillDescription = old('description', $selectedCourse?->name ?? '');
+        $defaultBonusLabel = __('messages.invoice_bonus_default_label');
+        $prefillBonusLabel = old('bonus_label', $defaultBonusLabel);
+        $prefillBonusHt = old('bonus_amount_ht', '');
+        $prefillBonusTtc = old('bonus_amount_ttc', '');
+        $sessionTtc = round((float) $total_amount * $vatMultiplier, 2);
     @endphp
 
     @if (Auth::user()->getMode() == 'Edit')
@@ -25,6 +30,12 @@
                 emptyDescription: @js(__('messages.description')),
                 requireAmount: @js(! $hasAgendaItems),
                 showAmountError: @js($errors->has('amount_ht') || $errors->has('amount_ttc')),
+                sessionTtc: {{ $sessionTtc }},
+                bonusLabel: @js((string) $prefillBonusLabel),
+                bonusHt: @js((string) $prefillBonusHt),
+                bonusTtc: @js((string) $prefillBonusTtc),
+                defaultBonusLabel: @js((string) $defaultBonusLabel),
+                showBonusError: @js($errors->has('bonus_amount_ht') || $errors->has('bonus_amount_ttc')),
                 parse(value) {
                     const n = parseFloat(String(value).replace(',', '.').replace(/\s/g, ''));
                     return Number.isFinite(n) ? n : 0;
@@ -46,11 +57,36 @@
                     }
                     this.ht = this.format(this.parse(this.ttc) / this.vat);
                 },
+                fromBonusHt() {
+                    if (this.bonusHt === '' || this.bonusHt === null) {
+                        this.bonusTtc = '';
+                        return;
+                    }
+                    this.bonusTtc = this.format(this.parse(this.bonusHt) * this.vat);
+                },
+                fromBonusTtc() {
+                    if (this.bonusTtc === '' || this.bonusTtc === null) {
+                        this.bonusHt = '';
+                        return;
+                    }
+                    this.bonusHt = this.format(this.parse(this.bonusTtc) / this.vat);
+                },
                 get amountValid() {
                     if (! this.requireAmount) {
                         return true;
                     }
                     return this.parse(this.ht) > 0 || this.parse(this.ttc) > 0;
+                },
+                get bonusValid() {
+                    const htEmpty = this.bonusHt === '' || this.bonusHt === null;
+                    const ttcEmpty = this.bonusTtc === '' || this.bonusTtc === null;
+                    if (htEmpty && ttcEmpty) {
+                        return true;
+                    }
+                    return this.parse(this.bonusHt) >= 0 && this.parse(this.bonusTtc) >= 0;
+                },
+                get hasBonus() {
+                    return this.parse(this.bonusHt) > 0 || this.parse(this.bonusTtc) > 0;
                 },
                 get htDisplay() {
                     const n = this.parse(this.ht);
@@ -60,10 +96,26 @@
                     const n = this.parse(this.ttc);
                     return n > 0 ? this.format(n).replace('.', ',') : '—';
                 },
+                get bonusHtDisplay() {
+                    const n = this.parse(this.bonusHt);
+                    return n > 0 ? this.format(n).replace('.', ',') : '—';
+                },
+                get bonusTtcDisplay() {
+                    const n = this.parse(this.bonusTtc);
+                    return n > 0 ? this.format(n).replace('.', ',') : '—';
+                },
+                get grandTtcDisplay() {
+                    const bonus = this.hasBonus ? this.parse(this.bonusTtc) : 0;
+                    return this.format(this.sessionTtc + bonus).replace('.', ',');
+                },
                 validateSubmit(event) {
                     if (! this.amountValid) {
                         event.preventDefault();
                         this.showAmountError = true;
+                    }
+                    if (! this.bonusValid) {
+                        event.preventDefault();
+                        this.showBonusError = true;
                     }
                 }
             }"
@@ -138,8 +190,17 @@
                                     @endif
                                 </li>
                             @endforeach
+                            <li class="invoice-create-items__row invoice-create-items__row--bonus" x-show="hasBonus" x-cloak>
+                                <strong x-text="bonusLabel || defaultBonusLabel"></strong>
+                                <span class="invoice-create-items__meta">
+                                    {{ __('messages.amount_ht') }} :
+                                    <span x-text="bonusHtDisplay"></span> €
+                                    · {{ __('messages.amount_ttc') }} :
+                                    <span x-text="bonusTtcDisplay"></span> €
+                                </span>
+                            </li>
                             <li class="invoice-create-items__total">
-                                <strong>{{ __('messages.total') }} : @money($total_amount * $vatMultiplier) €</strong>
+                                <strong>{{ __('messages.total') }} : <span x-text="grandTtcDisplay"></span> €</strong>
                             </li>
                         @else
                             <li class="invoice-create-items__row">
@@ -209,6 +270,10 @@
                     <x-input-error :messages="$errors->get('amount_ht')" />
                     <x-input-error :messages="$errors->get('amount_ttc')" />
                 </div>
+
+                @if ($hasAgendaItems)
+                    <x-invoice-bonus-fields />
+                @endif
 
                 <div class="form-group">
                     <x-input-label for="bill_date">{{ __('messages.billing_day') }}</x-input-label>
