@@ -311,9 +311,14 @@ class TreasuryController extends Controller
     {
         $this->authorizeCompany($expense);
         $this->ensureExpenseIsEditable($expense);
+        $originalReport = $expense->report;
         $expense->update($this->expenseAttributes($request));
+        $reopened = $this->reopenValidatedReport($originalReport)
+            || $this->reopenValidatedReport($expense->fresh()?->report);
 
-        session()->flash('success', __('messages.expense_saved'));
+        session()->flash('success', $reopened
+            ? __('messages.expense_saved_report_reopened')
+            : __('messages.expense_saved'));
 
         return $this->redirectAfterExpenseChange($expense);
     }
@@ -323,9 +328,13 @@ class TreasuryController extends Controller
         $this->authorizeCompany($expense);
         $this->ensureExpenseIsEditable($expense);
         $reportId = $expense->expense_report_id;
+        $originalReport = $expense->report;
         $expense->delete();
+        $reopened = $this->reopenValidatedReport($originalReport);
 
-        session()->flash('success', __('messages.expense_deleted'));
+        session()->flash('success', $reopened
+            ? __('messages.expense_cancelled_report_reopened')
+            : __('messages.expense_deleted'));
 
         return $reportId
             ? redirect()->route('treasury.reports.show', $reportId)
@@ -420,7 +429,21 @@ class TreasuryController extends Controller
         }
 
         $expense->loadMissing('report');
-        $this->ensureReportIsDraft($expense->report);
+        abort_if($expense->report?->status === 'paid', 403);
+    }
+
+    private function reopenValidatedReport(?ExpenseReport $report): bool
+    {
+        if (! $report || $report->status !== 'validated') {
+            return false;
+        }
+
+        $report->update([
+            'status' => 'draft',
+            'submitted_at' => null,
+        ]);
+
+        return true;
     }
 
     private function ensureReportIsDraft(ExpenseReport $report): void

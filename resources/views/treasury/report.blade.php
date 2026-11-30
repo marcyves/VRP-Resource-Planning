@@ -11,6 +11,8 @@
         @php
             $totalTtc = $expenseReport->expenses->sum(fn ($expense) => $expense->amountTtc());
             $totalHt = $expenseReport->expenses->sum(fn ($expense) => $expense->amountHt());
+            $canManageExpenses = Auth::user()->getMode() == 'Edit';
+            $reportIsPaid = $expenseReport->status === 'paid';
         @endphp
 
         <header class="treasury-section-header">
@@ -79,7 +81,7 @@
                         <th>{{ __('messages.tax_amount') }}</th>
                         <th>{{ __('messages.amount_ttc') }}</th>
                         <th>{{ __('messages.recurring') }}</th>
-                        @if(Auth::user()->getMode() == "Edit" && $expenseReport->status === 'draft')
+                        @if($canManageExpenses)
                             <th>{{ __('messages.actions') }}</th>
                         @endif
                     </tr>
@@ -101,16 +103,25 @@
                         </td>
                         <td class="money">@money($expense->amountTtc())</td>
                         <td>{{ $expense->is_recurring ? __('messages.yes') : __('messages.no') }}</td>
-                        @if(Auth::user()->getMode() == "Edit" && $expenseReport->status === 'draft')
+                        @if($canManageExpenses)
                         <td class="card-actions">
-                            <form class="inline-form" action="{{ route('treasury.expenses.edit', $expense) }}" method="get">
-                                <x-button-edit />
-                            </form>
-                            <form class="inline-form" action="{{ route('treasury.expenses.destroy', $expense) }}" method="post">
-                                @csrf
-                                @method('delete')
-                                <x-button-delete />
-                            </form>
+                            @if ($reportIsPaid)
+                                <button class="icon icon--edit icon--disabled" type="button" aria-label="{{ __('messages.expense_paid_locked') }}" disabled>
+                                    <x-rune-icon name="edit" :size="18" />
+                                </button>
+                                <button class="icon icon--delete icon--disabled" type="button" aria-label="{{ __('messages.expense_paid_locked') }}" disabled>
+                                    <x-rune-icon name="trash" :size="18" />
+                                </button>
+                            @else
+                                <form class="inline-form" action="{{ route('treasury.expenses.edit', $expense) }}" method="get">
+                                    <x-button-edit />
+                                </form>
+                                <form class="inline-form" action="{{ route('treasury.expenses.destroy', $expense) }}" method="post" onsubmit="return confirm(@js(__('messages.expense_cancel_confirm')))">
+                                    @csrf
+                                    @method('delete')
+                                    <x-button-delete :label="__('messages.expense_cancel')" />
+                                </form>
+                            @endif
                         </td>
                         @endif
                     </tr>
@@ -123,7 +134,7 @@
                         <th></th>
                         <th class="money">@money($totalTtc)</th>
                         <th></th>
-                        @if(Auth::user()->getMode() == "Edit" && $expenseReport->status === 'draft')
+                        @if($canManageExpenses)
                             <th></th>
                         @endif
                     </tr>
