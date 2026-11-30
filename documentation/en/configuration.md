@@ -7,7 +7,7 @@
 | Variable | Default | Role |
 |----------|---------|------|
 | `APP_LOCALE` | `fr` | Base language (`fr`, `en`, `it`) |
-| `TERMINOLOGY_PROFILE` | `education` | Profile for guests / no company loaded |
+| `TERMINOLOGY_PROFILE` | `education` | Fallback profile when `TerminologyLocale::resolve()` has no company (`education`, `consulting`, `medical`). Public pages do not call it |
 | `VRP_ALLOW_REGISTRATION` | `false` | Public self-registration at `/register` |
 | `VRP_ACCOUNT_REQUEST_EMAIL` | `MAIL_FROM_ADDRESS` if the key is **unset** | Inbox for `/demande-acces`. An empty `VRP_ACCOUNT_REQUEST_EMAIL=` in `.env` does **not** fall back (empty string is set) — the form still succeeds, but `AccountRequestController` reports a `RuntimeException` and sends no mail |
 | `E_INVOICE_PLATFORM` | *(unset)* | `superpdp` to bind SuperPDP; otherwise Null driver. Leave unset on live tenants. |
@@ -25,6 +25,8 @@
 | `SUPERPDP_SANDBOX_CLIENT_ID` / `SUPERPDP_SANDBOX_CLIENT_SECRET` | — | Sandbox OAuth when `SUPERPDP_ENV=sandbox` |
 | `SUPERPDP_ACCESS_TOKEN` | — | Optional bearer token (skips OAuth) |
 | `SUPERPDP_WEBHOOK_SECRET` | — | Optional HMAC fallback ; prefer super-admin → Electronic invoicing. Missing secret → webhook **401** |
+| `LANDING_TRAFFIC_ENABLED` | `true` | `false` skips `landing_visits` rows. Authenticated use is never stored |
+| `LANDING_TRAFFIC_TIMEZONE` | `Europe/Rome` | Display timezone on `/super-admin/landing-traffic`. Rows stay UTC |
 
 Example `.env.example`:
 
@@ -41,6 +43,8 @@ VRP_ALLOW_REGISTRATION=false
 Electronic invoicing runbook: [electronic-invoicing.md](electronic-invoicing.md).
 
 > When signed in, `companies.terminology_profile` **overrides** `TERMINOLOGY_PROFILE`.
+
+Public marketing, login, and `/demande-acces` do not run `SetTerminologyLocale`. A guest follows `APP_LOCALE` until `GET /langue/{fr|en|it}` stores `session('locale')` (`SetGuestLocale`). That switch does not load `*_consulting` or `*_medical` files, and a signed-in session ignores it. See [Phase 1](phase-1-terminology.md#public-pages-guests).
 
 ## Platform super admin
 
