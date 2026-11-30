@@ -341,6 +341,7 @@ class TreasuryController extends Controller
             'vendor' => 'nullable|max:255',
             'amount' => 'required|numeric|min:0',
             'tax_amount' => 'nullable|numeric|min:0|max:100',
+            'vat_non_recoverable' => 'nullable|boolean',
             'category' => 'nullable|max:255',
             'payment_method' => 'nullable|max:255',
             'expense_report_id' => 'nullable|integer|exists:expense_reports,id',
@@ -377,6 +378,7 @@ class TreasuryController extends Controller
             'vendor' => $validated['vendor'] ?? null,
             'amount' => $validated['amount'],
             'tax_amount' => $validated['tax_amount'] ?? $this->defaultTaxRate(),
+            'vat_non_recoverable' => $request->boolean('vat_non_recoverable'),
             'category' => $validated['category'] ?? null,
             'payment_method' => $validated['payment_method'] ?? null,
             'is_recurring' => $request->boolean('is_recurring'),
@@ -654,17 +656,19 @@ class TreasuryController extends Controller
         $totalHt = 0;
         $totalTtc = 0;
         foreach ($expenseReport->expenses as $expense) {
-            $taxRate = $this->expenseTaxRate($expense);
-            $ht = $this->expenseNetAmount($expense);
+            $ht = $expense->amountHt();
             $totalHt += $ht;
-            $totalTtc += $expense->amount;
+            $totalTtc += $expense->amountTtc();
+            $taxLabel = $expense->vatIsNonRecoverable()
+                ? __('messages.vat_non_recoverable_short')
+                : number_format($expense->taxRate(), 2, ',', ' ').'%';
             $pdf->Cell(22, 6, Carbon::parse($expense->expense_date)->format('d/m/Y'), 1);
             $pdf->Cell(55, 6, $expense->label, 1);
             $pdf->Cell(32, 6, $expense->category, 1);
             $pdf->Cell(24, 6, $expense->vendor, 1);
             $pdf->Cell(17, 6, $this->formatPdfMoney($ht), 1, 0, 'R');
-            $pdf->Cell(17, 6, number_format($taxRate, 2, ',', ' ').'%', 1, 0, 'R');
-            $pdf->Cell(18, 6, $this->formatPdfMoney($expense->amount), 1, 1, 'R');
+            $pdf->Cell(17, 6, $taxLabel, 1, 0, 'R');
+            $pdf->Cell(18, 6, $this->formatPdfMoney($expense->amountTtc()), 1, 1, 'R');
         }
 
         $pdf->SetFont('helvetica', 'B', 10);
@@ -679,15 +683,5 @@ class TreasuryController extends Controller
     private function formatPdfMoney(float|int|string|null $amount): string
     {
         return number_format((float) $amount, 2, ',', ' ').' €';
-    }
-
-    private function expenseTaxRate(Expense $expense): float
-    {
-        return (float) ($expense->tax_amount ?? 20);
-    }
-
-    private function expenseNetAmount(Expense $expense): float
-    {
-        return (float) $expense->amount / (1 + ($this->expenseTaxRate($expense) / 100));
     }
 }
