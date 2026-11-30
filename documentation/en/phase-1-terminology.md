@@ -29,6 +29,14 @@ consulting → fr_consulting, en_consulting, it_consulting
 medical    → fr_medical, en_medical, it_medical
 ```
 
+`TerminologyLocale::resolve()` is what signed-in tenant routes use. It reads `APP_LOCALE` and the company profile (`TERMINOLOGY_PROFILE` only when the company argument is null). It does **not** read `session('locale')`.
+
+### Public pages (guests)
+
+`SetGuestLocale` (web group) applies `session('locale')` for guests only, and only when the value is `fr`, `en`, or `it`. `GET /langue/{locale}` (`WelcomeController::locale`) writes that session key. Marketing, login, and `/demande-acces` do not run `SetTerminologyLocale`, so they stay on the base files `resources/lang/{fr,en,it}/messages.php`. A signed-in user who hits the switcher still stores the session value; the following request does not apply it.
+
+Detail: [v2-design-system-css.md](v2-design-system-css.md#guest-language).
+
 ### Middleware
 
 - `App\Http\Middleware\SetTerminologyLocale` — `auth` route group in `routes/web.php`. Signed-in labels.
@@ -39,8 +47,11 @@ medical    → fr_medical, en_medical, it_medical
 ```text
 resources/lang/fr/messages.php
 resources/lang/fr_consulting/messages.php   # merge fr + overrides.php
+resources/lang/fr_medical/...
 resources/lang/en_consulting/...
+resources/lang/en_medical/...
 resources/lang/it_consulting/...
+resources/lang/it_medical/...
 ```
 
 Legacy locale `en_proj`: official replacement is **`en_consulting`**.
@@ -68,7 +79,7 @@ Migration: `2026_05_29_120000_add_terminology_profile_to_companies_table`
 ```mermaid
 flowchart TD
     U[User] --> C[Company]
-    C -->|terminology_profile| P{education / consulting}
+    C -->|terminology_profile| P{education / consulting / medical}
     C -->|APP_LOCALE| L[fr en it]
     P --> T[messages.*]
     L --> T
@@ -81,3 +92,5 @@ flowchart TD
 
 - [Configuration](configuration.md)
 - [Consulting labels](consulting-labels.md)
+- [Medical labels](medical-labels.md)
+- [CSS design system — guest language](v2-design-system-css.md#guest-language)

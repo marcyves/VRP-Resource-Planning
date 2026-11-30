@@ -62,7 +62,7 @@ class InvoiceService
 
         $lines = $this->buildLinesFromLinkedPlanning($invoice, $invoiceName);
         if ($lines !== []) {
-            return $lines;
+            return $this->appendBonusLine($invoice, $lines);
         }
 
         if ($invoice->bill_date) {
@@ -76,14 +76,48 @@ class InvoiceService
                 $invoice->course_id ? (int) $invoice->course_id : null
             );
             if ($items !== []) {
-                return $items;
+                return $this->appendBonusLine($invoice, $items);
             }
         }
 
+        return $this->buildOnDemandLines((string) $invoice->description, $invoice->sessionAmountHt());
+    }
+
+    /**
+     * Single PDF line for an on-demand (hors agenda) invoice: designation, VAT, PU HT, qty 1, total HT.
+     *
+     * @return array<int, array<int, mixed>>
+     */
+    public function buildOnDemandLines(string $description, float $amountHt): array
+    {
         return [
-            [$invoice->description, '', '', '', '', 'T'],
-            ['Montant forfaitaire', '20%', $invoice->amountHt(), 1, 1, 'N'],
+            [$description, Tools::vatRateLabel(), $amountHt, 1, 1, 'T'],
         ];
+    }
+
+    /**
+     * Extra priced designation under course sessions: PU HT / qty 1 / Total HT.
+     *
+     * @param  array<int, array<int, mixed>>  $lines
+     * @return array<int, array<int, mixed>>
+     */
+    public function appendBonusLine(Invoice $invoice, array $lines): array
+    {
+        if (! $invoice->hasBonus()) {
+            return $lines;
+        }
+
+        $lines[] = $this->buildBonusLine($invoice->bonusLabel(), $invoice->bonusAmountHt());
+
+        return $lines;
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: float, 3: int, 4: int, 5: string}
+     */
+    public function buildBonusLine(string $label, float $amountHt): array
+    {
+        return [$label, Tools::vatRateLabel(), $amountHt, 1, 1, 'T'];
     }
 
     /**

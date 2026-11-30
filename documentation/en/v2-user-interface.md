@@ -6,7 +6,7 @@
 
 **V2** modernizes the VRP Resource Planning experience: unified app shell, CSS design system, factored Blade components, and **billing preparation** moved from the Scheduling module to each school's detail page.
 
-This is a **presentation and navigation** refactor: data model, business routes (`school`, `course`, `planning`, …), and PDF invoice logic are unchanged.
+This is a **presentation and navigation** refactor: data model and business routes (`school`, `course`, `planning`, …) stay. Invoice HT/TTC rules are in [Billing per school](v2-billing-per-school.md#invoice-amounts).
 
 ## Guiding principles
 

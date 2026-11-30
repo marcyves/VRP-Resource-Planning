@@ -39,6 +39,8 @@ class Invoice extends Model
         'id',
         'description',
         'comment',
+        'bonus_label',
+        'bonus_amount',
         'bill_date',
         'amount',
         'paid_at',
@@ -97,8 +99,20 @@ class Invoice extends Model
     /** @var array<string, float|null> */
     protected static array $planningTotalHtCache = [];
 
-    /** Montant TTC (affichage, rapprochement bancaire, PDF). */
+    /** Grand total TTC: sessions (`invoices.amount`) + prime hors cours. */
     public function amountTtc(): float
+    {
+        return round($this->sessionAmountTtc() + $this->bonusAmountTtc(), 2);
+    }
+
+    /** Grand total HT: sessions + prime hors cours. */
+    public function amountHt(): float
+    {
+        return round($this->sessionAmountHt() + $this->bonusAmountHt(), 2);
+    }
+
+    /** Session / on-demand TTC stored in `invoices.amount` (prime excluded). */
+    public function sessionAmountTtc(): float
     {
         $amount = (float) $this->amount;
 
@@ -106,18 +120,54 @@ class Invoice extends Model
             return round($amount * 1.2, 2);
         }
 
-        return $amount;
+        return round($amount, 2);
     }
 
-    public function amountHt(): float
+    /** Session / on-demand HT derived from `invoices.amount` (prime excluded). */
+    public function sessionAmountHt(): float
     {
         $amount = (float) $this->amount;
 
         if ($this->amountStoredAsHt()) {
-            return $amount;
+            return round($amount, 2);
         }
 
-        return round($amount / 1.2, 2);
+        return Tools::amountHtFromTtc($amount);
+    }
+
+    public function hasBonus(): bool
+    {
+        return $this->bonusAmountTtc() > 0;
+    }
+
+    public function bonusLabel(): string
+    {
+        $label = trim((string) ($this->bonus_label ?? ''));
+
+        return $label !== '' ? $label : (string) __('messages.invoice_bonus_default_label');
+    }
+
+    /** Prime TTC stored in `invoices.bonus_amount` (same basis as `invoices.amount`). */
+    public function bonusAmountTtc(): float
+    {
+        $amount = round((float) ($this->bonus_amount ?? 0), 2);
+
+        return $amount > 0 ? $amount : 0.0;
+    }
+
+    public function bonusAmountHt(): float
+    {
+        $ttc = $this->bonusAmountTtc();
+
+        return $ttc > 0 ? Tools::amountHtFromTtc($ttc) : 0.0;
+    }
+
+    public function hasLinkedSessions(): bool
+    {
+        $this->loadMissing('company');
+        $invoiceName = ($this->company?->bill_prefix ?? '').$this->id;
+
+        return Planning::query()->where('invoice_id', $invoiceName)->exists();
     }
 
     /**

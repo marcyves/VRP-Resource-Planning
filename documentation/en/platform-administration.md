@@ -133,7 +133,8 @@ Coverage: `tests/Feature/LandingPageTest.php`.
 | `/register` returns 404 | `VRP_ALLOW_REGISTRATION` is false, which is the default |
 | Account request succeeds but no email arrives | `VRP_ACCOUNT_REQUEST_EMAIL` is empty; omit the key to fall back to `MAIL_FROM_ADDRESS`, or set a real inbox |
 | `/demande-acces` POST is 429 | Throttle `5,1` on `account-request.store` |
-| Signed-in user still sees the public landing | `WelcomeController` should redirect to `User::homePath()`; check the session |
+| Signed-in user still sees `/` | `WelcomeController::index` should redirect to `User::homePath()`; check the session |
+| Signed-in user can open `/tarifs` (and the other marketing routes) | Expected. Only `GET /` redirects |
 
 ## Key files
 
@@ -145,8 +146,9 @@ Coverage: `tests/Feature/LandingPageTest.php`.
 | `app/Http/Controllers/SuperAdmin/CompanyController.php` | Company list, create, update, delete |
 | `app/Http/Controllers/SuperAdmin/CompanyUserController.php` | Adds tenant users |
 | `app/Http/Controllers/AccountRequestController.php` | Guest `/demande-acces` mail |
-| `app/Http/Controllers/WelcomeController.php` | Guest landing `/`; signed-in redirect |
-| `resources/views/layouts/marketing.blade.php` | Public chrome (wordmark, skip link, theme toggle) |
+| `app/Http/Controllers/WelcomeController.php` | Public routes; only `index` redirects a signed-in user |
+| `app/Http/Middleware/SetGuestLocale.php` | Applies `session('locale')` for guests |
+| `resources/views/layouts/marketing.blade.php` | Public chrome (wordmark, route menu, locale links, skip link, theme toggle) |
 | `app/Services/CompanyProvisioner.php` | Transactional company + first admin creation |
 | `app/Services/CompanyUserProvisioner.php` | Tenant user creation and contact sync |
 | `app/Services/CompanyDeleter.php` | Destructive tenant cleanup |
@@ -185,8 +187,24 @@ The `page` column has three buckets only: `login`, `register` (`/register` and `
 A click on `[data-landing-cta]` (`login`, `register`, `pricing`) POSTs `/landing-visits/cta` (throttle 30/minute). That stamps `cta` on the latest row for this visitor cookie with `page = landing` and `cta` still null. A visit to `/tarifs` is itself a `landing` row, so a later click can land on that row instead of the home visit. Opening `/login` or `/demande-acces` sets `cta` to the page name immediately.
 
 `LANDING_TRAFFIC_ENABLED=false` turns recording off. Bots (`UserAgentParser`) and prefetch (`Sec-Purpose` / `Purpose` containing `prefetch`) are skipped. Only HTTP 200 GET responses are stored.
+First-party **GET 200** visits on the public marketing routes and the guest entry points. Middleware alias `landing.traffic` (`RecordLandingVisit`) is on:
 
-Times are stored in UTC and displayed in `Europe/Rome`.
+| Route | Stored `page` | `landing_path` |
+|-------|---------------|----------------|
+| `/` | `landing` | `/` |
+| `/fonctionnalites`, `/tarifs`, `/a-propos`, `/mentions-legales` | `landing` | that path |
+| guest `/login` | `login` | `/login` |
+| guest `/demande-acces` | `register` | `/demande-acces` |
+
+`LandingVisitRecorder::pageFromRequest` only emits `landing`, `login`, or `register` (route names `register` and `account-request.create`). The super-admin **Home** filter is `page=landing`, so it includes features, pricing, about, and legal. Use `landing_path` to tell those URLs apart. `GET /register` also has the middleware and would store `page=register`, but `VRP_ALLOW_REGISTRATION` defaults to false, the response is **404**, and no row is written. `GET /langue/{locale}` has no `landing.traffic` middleware and is not stored.
+
+Nothing is sent to Google Analytics or any other third party. A row is skipped when `LANDING_TRAFFIC_ENABLED` is false, the visitor is authenticated, `DNT` or `Sec-GPC` is set (`landing_traffic.respect_dnt`), `UserAgentParser::isBot` matches (empty user agent, and tokens such as `curl` or `bot`), the response is not HTTP 200, or the request is a prefetch (`Purpose` / `Sec-Purpose`). The visitor cookie is `vrp_lv` (UUID, one year, httpOnly, SameSite `lax`, secure on HTTPS). Raw IP is hashed (`ip_hash`, with `app.key`) and never shown. Country comes only from the local GeoLite2 MMDB (same file as login stats) — no HTTP geo lookup. Not scoped by `company_id`.
+
+Clicks on `[data-landing-cta]` (`login`, `register`, `pricing`) POST `/landing-visits/cta` (throttle `30,1`). `markCta` writes that value onto the visitor’s latest `page=landing` row whose `cta` is still null. A `/tarifs` view is itself `page=landing`, so the pricing click can stamp that row. Opening `/login` or `/demande-acces` sets `cta` on the new row and also stamps the previous landing row.
+
+Super-admin only: `/super-admin/landing-traffic`. Times are stored in UTC and displayed in `Europe/Rome` (`LANDING_TRAFFIC_TIMEZONE`).
+
+Public route map: [v2-design-system-css.md](v2-design-system-css.md#public-marketing-canvas).
 
 If `php artisan migrate` is not available on IONOS, create the table with:
 

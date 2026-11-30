@@ -6,7 +6,7 @@
 
 La **v2** modernise l’expérience de VRP Resource Planning : coque applicative unifiée, design system CSS, composants Blade factorisés, et réorganisation de la **préparation de facturation** (déplacée du module Agenda vers le détail de chaque école).
 
-Cette refonte est **purement présentationnelle et navigationnelle** : le modèle de données, les routes métier (`school`, `course`, `planning`, …) et la logique facture PDF restent les mêmes.
+Cette refonte est **présentationnelle et navigationnelle** : le modèle de données et les routes métier (`school`, `course`, `planning`, …) restent. Les règles HT/TTC des factures sont dans [Facturation par école](v2-facturation-par-ecole.md#montants-de-facture).
 
 ## Principes directeurs
 

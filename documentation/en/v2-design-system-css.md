@@ -69,7 +69,7 @@ Alpine stores: `createDeleteStore()` in `resources/js/delete-store.js` (`groupDe
 
 ## Public marketing canvas
 
-Guest surfaces share `resources/views/layouts/marketing.blade.php`. Visual source of truth: root `DESIGN.md` (and `.impeccable/design.json`). Product scope: `PRODUCT.md` — design priority is the **unauthenticated prospect**.
+Guest surfaces share `resources/views/layouts/marketing.blade.php` (`x-marketing-layout`). Visual source of truth: root `DESIGN.md` (and `.impeccable/design.json`). Product scope: `PRODUCT.md` — design priority is the **unauthenticated prospect**.
 
 The public site is a small set of real routes (`WelcomeController`), not one long page with header anchors. Home still repeats short sections and links out.
 
@@ -115,6 +115,7 @@ The center header menu (`.marketing-menu`) points at those routes. It is omitted
 | In-flow header | `.marketing-header` is `position: relative` with **no** `backdrop-filter`. Sticky chrome painted this bar over the `/tarifs` offer (`.marketing-pricing__offer` is also `position: relative`). Do not put sticky back |
 | No eyebrow | `messages.landing_eyebrow` still exists in lang files but is unused; the hero title stands alone |
 | Skip link | `.marketing-skip` → `#main-content` is required |
+| Header in flow | `.marketing-header` is `position: relative` (z-index 50). Sticky positioning and `backdrop-filter` on this bar painted over the `/tarifs` offer. Leave both off |
 | Shared theme | Marketing header toggle uses the same `vrp-theme` localStorage key as the signed-in shell |
 | Canvas invert | Dark-theme header/hero primaries flip to paper-on-ink; the closing CTA band stays light-on-navy in **every** theme |
 | Isolated regions | `body.marketing-page .marketing-main > section` must not inherit signed-in panel/list chrome |
@@ -122,6 +123,8 @@ The center header menu (`.marketing-menu`) points at those routes. It is omitted
 | Hero illustration | `public/images/VRP-login.jpg` is an image, not a mark (`aria-hidden`) |
 | Social preview leftover | `x-metas` still sets itemprop / twitter:image to `http://vrp.xdm-consulting.fr/images/VRP.jpeg`. That is **not** header chrome |
 | Unused guest layout | `resources/views/layouts/guest.blade.php` still embeds `VRP.jpeg`; live guest pages use `layouts/marketing.blade.php` |
+
+`/`, the four marketing routes, guest `/login`, and `/demande-acces` record a visit (`landing.traffic`). `GET /langue/…` does not. How `page` and `landing_path` differ: [platform-administration.md](platform-administration.md#landing-traffic-platform).
 
 Coverage: `tests/Feature/LandingPageTest.php`. Account-request mail behaviour: [platform-administration.md](platform-administration.md#account-request-demande-acces).
 

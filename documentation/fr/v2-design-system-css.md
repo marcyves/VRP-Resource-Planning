@@ -69,7 +69,7 @@ Stores Alpine : `createDeleteStore()` dans `resources/js/delete-store.js` (`grou
 
 ## Canvas marketing public
 
-Les pages invitées partagent `resources/views/layouts/marketing.blade.php`. Source visuelle : `DESIGN.md` à la racine (et `.impeccable/design.json`). Périmètre produit : `PRODUCT.md` — la priorité design est le **prospect non authentifié**.
+Les pages invitées partagent `resources/views/layouts/marketing.blade.php` (`x-marketing-layout`). Source visuelle : `DESIGN.md` à la racine (et `.impeccable/design.json`). Périmètre produit : `PRODUCT.md` — la priorité design est le **prospect non authentifié**.
 
 Le site public est un petit jeu de routes réelles (`WelcomeController`), plus une seule page à ancres d’en-tête. L’accueil garde des sections courtes qui renvoient vers ces routes.
 
@@ -115,6 +115,7 @@ Le menu central (`.marketing-menu`) pointe vers ces routes. Il est omis quand le
 | En-tête dans le flux | `.marketing-header` est en `position: relative`, **sans** `backdrop-filter`. Un chrome sticky peignait cette barre par-dessus l’offre `/tarifs` (`.marketing-pricing__offer` est aussi `position: relative`). Ne pas remettre le sticky |
 | Pas d’eyebrow | `messages.landing_eyebrow` existe encore dans les fichiers de langue mais n’est pas utilisé ; le titre hero est seul |
 | Skip link | `.marketing-skip` → `#main-content` est obligatoire |
+| En-tête dans le flux | `.marketing-header` est `position: relative` (z-index 50). Un positionnement sticky et un `backdrop-filter` sur cette barre la peignaient par-dessus l’offre `/tarifs`. Laisser les deux désactivés |
 | Thème partagé | La bascule d’en-tête marketing utilise la même clé `vrp-theme` que la coque connectée |
 | Inversion canvas | En thème sombre, les primaires header/hero passent papier-sur-encre ; la bande CTA finale reste clair-sur-navy **dans tous les thèmes** |
 | Régions isolées | `body.marketing-page .marketing-main > section` ne doit pas hériter du chrome panneaux/listes de l’app |
@@ -122,6 +123,8 @@ Le menu central (`.marketing-menu`) pointe vers ces routes. Il est omis quand le
 | Illustration hero | `public/images/VRP-login.jpg` est une image, pas une marque (`aria-hidden`) |
 | Aperçu social résiduel | `x-metas` pointe encore itemprop / twitter:image vers `http://vrp.xdm-consulting.fr/images/VRP.jpeg`. Ce n’est **pas** le chrome d’en-tête |
 | Layout guest inutilisé | `resources/views/layouts/guest.blade.php` embarque encore `VRP.jpeg` ; les pages invitées en prod utilisent `layouts/marketing.blade.php` |
+
+`/`, les quatre routes marketing, `/login` invité et `/demande-acces` enregistrent une visite (`landing.traffic`). `GET /langue/…` ne l’enregistre pas. Écart entre `page` et `landing_path` : [administration-plateforme.md](administration-plateforme.md#trafic-landing-plateforme).
 
 Couverture : `tests/Feature/LandingPageTest.php`. Mail de demande de compte : [administration-plateforme.md](administration-plateforme.md#demande-de-compte-demande-acces).
 

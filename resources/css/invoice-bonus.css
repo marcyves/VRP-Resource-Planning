@@ -1,0 +1,66 @@
+.invoice-bonus {
+    display: grid;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
+    border: var(--border-standard);
+    border-radius: var(--rounded-lg);
+    background: var(--surface-container-low);
+}
+
+.invoice-bonus__header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    color: var(--text-heading);
+}
+
+.invoice-bonus__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--brand-primary);
+}
+
+.invoice-bonus__icon .rune-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.invoice-bonus__title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.invoice-bonus__help {
+    margin: 0;
+}
+
+.invoice-bonus__label,
+.invoice-bonus__amounts {
+    margin: 0;
+}
+
+.invoice-bonus__amounts {
+    grid-column: 1 / -1;
+}
+
+.invoice-create-fields__bonus {
+    grid-column: 1 / -1;
+}
+
+.invoice-create-items__row--bonus {
+    padding-top: var(--spacing-2);
+}
+
+.invoice-table__bonus {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--text-heading);
+}
+
+.invoice-edit-form .invoice-bonus {
+    margin-top: var(--spacing-2);
+}

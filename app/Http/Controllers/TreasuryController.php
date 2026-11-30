@@ -30,8 +30,8 @@ class TreasuryController extends Controller
             ->whereYear('bill_date', $year)
             ->get();
 
-        $invoiceTotal = $invoices->sum('amount');
-        $invoicePaidTotal = $invoices->whereNotNull('paid_at')->sum('amount');
+        $invoiceTotal = $invoices->sum(fn (Invoice $invoice) => $invoice->amountTtc());
+        $invoicePaidTotal = $invoices->whereNotNull('paid_at')->sum(fn (Invoice $invoice) => $invoice->amountTtc());
 
         $reports = ExpenseReport::with('expenses')
             ->where('company_id', $companyId)

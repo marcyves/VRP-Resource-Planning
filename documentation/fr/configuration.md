@@ -7,7 +7,7 @@
 | Variable | Défaut | Rôle |
 |----------|--------|------|
 | `APP_LOCALE` | `fr` | Langue de base (`fr`, `en`, `it`) |
-| `TERMINOLOGY_PROFILE` | `education` | Profil pour invités / sans entreprise |
+| `TERMINOLOGY_PROFILE` | `education` | Profil de repli quand `TerminologyLocale::resolve()` n’a pas d’entreprise (`education`, `consulting`, `medical`). Les pages publiques ne l’appellent pas |
 | `VRP_ALLOW_REGISTRATION` | `false` | Inscription publique `/register` |
 | `VRP_ACCOUNT_REQUEST_EMAIL` | `MAIL_FROM_ADDRESS` si la clé est **absente** | Boîte de `/demande-acces`. Un `VRP_ACCOUNT_REQUEST_EMAIL=` vide dans `.env` **ne** bascule **pas** (chaîne vide = valeur définie) : le formulaire réussit, mais `AccountRequestController` journalise une `RuntimeException` et n’envoie pas de mail |
 | `E_INVOICE_PLATFORM` | *(absent)* | `superpdp` pour SuperPDP ; sinon driver Null. Laisser absent sur les locataires live. |
@@ -45,6 +45,7 @@ Runbook facturation électronique : [facturation-electronique.md](facturation-el
 > Connecté : `companies.terminology_profile` **prime** sur `TERMINOLOGY_PROFILE`.
 
 Les invités basculent `fr` / `en` / `it` depuis l’en-tête public (`GET /langue/{locale}` → `session('locale')`). Cela ne change pas la langue d’une entreprise connectée. Voir [Langue des invités](v2-design-system-css.md#langue-des-invités).
+Le marketing public, le login et `/demande-acces` n’exécutent pas `SetTerminologyLocale`. Un invité suit `APP_LOCALE` jusqu’à ce que `GET /langue/{fr|en|it}` enregistre `session('locale')` (`SetGuestLocale`). Ce choix ne charge pas les fichiers `*_consulting` ou `*_medical`, et une session connectée l’ignore. Voir [Phase 1](phase-1-terminologie.md#pages-publiques-invités).
 
 ## Super administrateur plateforme
 

@@ -107,7 +107,7 @@ class User extends Authenticatable
             // ONLY_FULL_GROUP_BY cannot treat schools.name as dependent after an outer join.
             $query->addSelect([
                 'amount' => Invoice::query()
-                    ->selectRaw('COALESCE(SUM(invoices.amount), 0)')
+                    ->selectRaw('COALESCE(SUM(invoices.amount + COALESCE(invoices.bonus_amount, 0)), 0)')
                     ->whereColumn('invoices.school_id', 'schools.id')
                     ->whereYear('invoices.bill_date', $year),
             ]);

@@ -7,7 +7,7 @@
 | Variable | Default | Role |
 |----------|---------|------|
 | `APP_LOCALE` | `fr` | Base language (`fr`, `en`, `it`) |
-| `TERMINOLOGY_PROFILE` | `education` | Profile for guests / no company loaded |
+| `TERMINOLOGY_PROFILE` | `education` | Fallback profile when `TerminologyLocale::resolve()` has no company (`education`, `consulting`, `medical`). Public pages do not call it |
 | `VRP_ALLOW_REGISTRATION` | `false` | Public self-registration at `/register` |
 | `VRP_ACCOUNT_REQUEST_EMAIL` | `MAIL_FROM_ADDRESS` if the key is **unset** | Inbox for `/demande-acces`. An empty `VRP_ACCOUNT_REQUEST_EMAIL=` in `.env` does **not** fall back (empty string is set) — the form still succeeds, but `AccountRequestController` reports a `RuntimeException` and sends no mail |
 | `E_INVOICE_PLATFORM` | *(unset)* | `superpdp` to bind SuperPDP; otherwise Null driver. Leave unset on live tenants. |
@@ -45,6 +45,7 @@ Electronic invoicing runbook: [electronic-invoicing.md](electronic-invoicing.md)
 > When signed in, `companies.terminology_profile` **overrides** `TERMINOLOGY_PROFILE`.
 
 Guests can switch `fr` / `en` / `it` from the public header (`GET /langue/{locale}` → `session('locale')`). That does not change a signed-in company’s language. See [Public marketing canvas](v2-design-system-css.md#guest-language).
+Public marketing, login, and `/demande-acces` do not run `SetTerminologyLocale`. A guest follows `APP_LOCALE` until `GET /langue/{fr|en|it}` stores `session('locale')` (`SetGuestLocale`). That switch does not load `*_consulting` or `*_medical` files, and a signed-in session ignores it. See [Phase 1](phase-1-terminology.md#public-pages-guests).
 
 ## Platform super admin
 

@@ -133,7 +133,8 @@ Couverture : `tests/Feature/LandingPageTest.php`.
 | `/register` renvoie 404 | `VRP_ALLOW_REGISTRATION` vaut false, le défaut |
 | Demande de compte OK mais pas d'e-mail | `VRP_ACCOUNT_REQUEST_EMAIL` est vide ; omettre la clé pour retomber sur `MAIL_FROM_ADDRESS`, ou renseigner une vraie boîte |
 | POST `/demande-acces` en 429 | Limiteur `5,1` sur `account-request.store` |
-| Un utilisateur connecté voit encore la landing | `WelcomeController` doit rediriger vers `User::homePath()` ; vérifier la session |
+| Un utilisateur connecté voit encore `/` | `WelcomeController::index` doit rediriger vers `User::homePath()` ; vérifier la session |
+| Un utilisateur connecté ouvre `/tarifs` (et les autres routes marketing) | Attendu. Seul `GET /` redirige |
 
 ## Fichiers clés
 
@@ -145,8 +146,9 @@ Couverture : `tests/Feature/LandingPageTest.php`.
 | `app/Http/Controllers/SuperAdmin/CompanyController.php` | Liste, création, modification et suppression entreprise |
 | `app/Http/Controllers/SuperAdmin/CompanyUserController.php` | Ajout d'utilisateurs tenant |
 | `app/Http/Controllers/AccountRequestController.php` | Mail invité `/demande-acces` |
-| `app/Http/Controllers/WelcomeController.php` | Landing invitée `/` ; redirection si déjà connecté |
-| `resources/views/layouts/marketing.blade.php` | Chrome public (wordmark, skip link, bascule de thème) |
+| `app/Http/Controllers/WelcomeController.php` | Routes publiques ; seul `index` redirige un utilisateur connecté |
+| `app/Http/Middleware/SetGuestLocale.php` | Applique `session('locale')` pour les invités |
+| `resources/views/layouts/marketing.blade.php` | Chrome public (wordmark, menu de routes, liens de langue, skip link, bascule de thème) |
 | `app/Services/CompanyProvisioner.php` | Création transactionnelle entreprise + premier admin |
 | `app/Services/CompanyUserProvisioner.php` | Création utilisateur tenant et synchronisation contact |
 | `app/Services/CompanyDeleter.php` | Nettoyage destructif d'un tenant |
@@ -186,7 +188,22 @@ Un clic sur `[data-landing-cta]` (`login`, `register`, `pricing`) poste `/landin
 
 `LANDING_TRAFFIC_ENABLED=false` coupe l’enregistrement. Les robots (`UserAgentParser`) et le prefetch (`Sec-Purpose` / `Purpose` contenant `prefetch`) sont ignorés. Seules les réponses GET en HTTP 200 sont stockées.
 
-Horodatage stocké en UTC, affiché en `Europe/Rome`.
+| Route | `page` enregistré | `landing_path` |
+|-------|-------------------|----------------|
+| `/` | `landing` | `/` |
+| `/fonctionnalites`, `/tarifs`, `/a-propos`, `/mentions-legales` | `landing` | ce chemin |
+| `/login` invité | `login` | `/login` |
+| `/demande-acces` invité | `register` | `/demande-acces` |
+
+`LandingVisitRecorder::pageFromRequest` n’émet que `landing`, `login` ou `register` (noms de route `register` et `account-request.create`). Le filtre **Accueil** du super-admin est `page=landing` : il inclut fonctionnalités, tarifs, à propos et mentions légales. `landing_path` distingue ces URL. `GET /register` a aussi le middleware et stockerait `page=register`, mais `VRP_ALLOW_REGISTRATION` vaut false par défaut, la réponse est **404**, et aucune ligne n’est écrite. `GET /langue/{locale}` n’a pas le middleware `landing.traffic` et n’est pas stocké.
+
+Rien n’est envoyé à Google Analytics ni à un autre tiers. Une ligne est ignorée si `LANDING_TRAFFIC_ENABLED` vaut false, si le visiteur est authentifié, si `DNT` ou `Sec-GPC` est posé (`landing_traffic.respect_dnt`), si `UserAgentParser::isBot` correspond (user-agent vide, et jetons tels que `curl` ou `bot`), si la réponse n’est pas HTTP 200, ou si la requête est un prefetch (`Purpose` / `Sec-Purpose`). Le cookie visiteur est `vrp_lv` (UUID, un an, httpOnly, SameSite `lax`, secure en HTTPS). L’IP brute est hachée (`ip_hash`, avec `app.key`) et jamais affichée. Le pays ne vient que du MMDB GeoLite2 local (le même fichier que les stats de connexion) — pas d’appel HTTP de géoloc. Pas de `company_id`.
+
+Les clics sur `[data-landing-cta]` (`login`, `register`, `pricing`) font un POST `/landing-visits/cta` (limiteur `30,1`). `markCta` écrit cette valeur sur la dernière ligne `page=landing` du visiteur dont `cta` est encore null. Une vue `/tarifs` est elle-même `page=landing`, donc le clic tarif peut tamponner cette ligne. Ouvrir `/login` ou `/demande-acces` pose `cta` sur la nouvelle ligne et tamponne aussi la ligne landing précédente.
+
+Super-admin uniquement : `/super-admin/landing-traffic`. Horodatage stocké en UTC, affiché en `Europe/Rome` (`LANDING_TRAFFIC_TIMEZONE`).
+
+Carte des routes publiques : [v2-design-system-css.md](v2-design-system-css.md#canvas-marketing-public).
 
 Si `php artisan migrate` n’est pas disponible sur IONOS :
 
