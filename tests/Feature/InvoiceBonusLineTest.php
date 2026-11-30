@@ -247,6 +247,42 @@ class InvoiceBonusLineTest extends TestCase
         $this->assertStringContainsString('>50.00<', $xml);
     }
 
+    public function test_treasury_invoice_list_renders_when_school_is_a_joined_name(): void
+    {
+        $context = $this->makeOnDemandContext();
+
+        Invoice::create([
+            'id' => '26999',
+            'description' => 'Facture liste prime',
+            'bill_date' => '2026-04-15',
+            'amount' => 120,
+            'bonus_label' => 'Prime déplacement',
+            'bonus_amount' => 60,
+            'company_id' => $context['company']->id,
+            'school_id' => $context['school']->id,
+        ]);
+
+        $row = Invoice::query()
+            ->select(['invoices.*', 'schools.name as school'])
+            ->join('schools', 'schools.id', '=', 'invoices.school_id')
+            ->where('invoices.id', '26999')
+            ->first();
+
+        $this->assertNotNull($row);
+        $this->assertIsString($row->getAttributes()['school'] ?? null);
+        $this->assertEqualsWithDelta(150.0, $row->amountHt(), 0.02);
+        $this->assertEqualsWithDelta(180.0, $row->amountTtc(), 0.02);
+
+        $this->actingAs($context['admin'])
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.invoices.index'))
+            ->assertOk()
+            ->assertSee('Facture liste prime', false)
+            ->assertSee('Prime déplacement', false)
+            ->assertSee('150.00', false)
+            ->assertSee('180.00', false);
+    }
+
     public function test_edit_updates_bonus_until_paid(): void
     {
         $context = $this->makeAgendaContext();
