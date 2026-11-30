@@ -61,4 +61,25 @@ class InvoiceAmountConversionTest extends TestCase
         $this->assertSame(-10.0, Tools::invoiceHtFromForm(-10, null, null));
         $this->assertSame(-10.0, Tools::invoiceHtFromForm(null, -12, null));
     }
+
+    public function test_optional_form_treats_empty_and_zero_as_no_line(): void
+    {
+        $this->assertNull(Tools::invoiceOptionalHtFromForm(null, null, null));
+        $this->assertNull(Tools::invoiceOptionalHtFromForm('', '', null));
+        $this->assertNull(Tools::invoiceOptionalHtFromForm(0, 0, 0));
+        $this->assertNull(Tools::invoiceOptionalHtFromForm('0,00', null, null));
+    }
+
+    public function test_optional_form_converts_positive_ht_or_ttc(): void
+    {
+        $this->assertSame(50.0, Tools::invoiceOptionalHtFromForm(50, null, null));
+        $this->assertSame(50.0, Tools::invoiceOptionalHtFromForm(null, 60, null));
+        $this->assertSame(50.0, Tools::invoiceOptionalHtFromForm('50,00', 999, null));
+    }
+
+    public function test_optional_form_returns_negative_so_callers_can_reject(): void
+    {
+        $this->assertSame(-10.0, Tools::invoiceOptionalHtFromForm(-10, null, null));
+        $this->assertSame(-10.0, Tools::invoiceOptionalHtFromForm(null, -12, null));
+    }
 }

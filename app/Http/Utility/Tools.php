@@ -259,6 +259,41 @@ class Tools
         return 0.0;
     }
 
+    /**
+     * Optional extra line (prime hors cours). Empty or zero → null (no line).
+     * Negative values are returned so callers can reject them.
+     */
+    public static function invoiceOptionalHtFromForm(mixed $amountHt, mixed $amountTtc, mixed $legacyAmount = null): ?float
+    {
+        $candidates = [
+            self::optionalDecimal($amountHt),
+            self::optionalDecimal($amountTtc),
+            self::optionalDecimal($legacyAmount),
+        ];
+
+        $hasNegative = false;
+        $hasPositive = false;
+
+        foreach ($candidates as $value) {
+            if ($value === null) {
+                continue;
+            }
+
+            $rounded = round($value, 2);
+            if ($rounded < 0) {
+                $hasNegative = true;
+            } elseif ($rounded > 0) {
+                $hasPositive = true;
+            }
+        }
+
+        if (! $hasNegative && ! $hasPositive) {
+            return null;
+        }
+
+        return self::invoiceHtFromForm($amountHt, $amountTtc, $legacyAmount);
+    }
+
     private static function optionalDecimal(mixed $value): ?float
     {
         if ($value === null || $value === '') {

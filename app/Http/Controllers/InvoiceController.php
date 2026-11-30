@@ -165,6 +165,10 @@ class InvoiceController extends Controller
             'invoice_id' => 'required',
             'description' => 'required',
             'comment' => 'nullable|string|max:2000',
+            'bonus_label' => 'nullable|string|max:255',
+            'bonus_amount' => 'nullable|numeric',
+            'bonus_amount_ht' => 'nullable|numeric',
+            'bonus_amount_ttc' => 'nullable|numeric',
             'amount' => 'nullable|numeric',
             'amount_ht' => 'nullable|numeric',
             'amount_ttc' => 'nullable|numeric',
@@ -214,6 +218,13 @@ class InvoiceController extends Controller
 
         $amountTtc = Tools::amountTtcFromHt($amountHt);
 
+        [$bonusLabel, $bonusAmountTtc, $bonusError] = $this->parseBonusFromRequest($request, $hasPlanningItems);
+        if ($bonusError !== null) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['bonus_amount_ht' => $bonusError]);
+        }
+
         if (! $hasPlanningItems) {
             $items = $this->invoiceService->buildOnDemandLines($request->description, $amountHt);
         }
@@ -224,6 +235,8 @@ class InvoiceController extends Controller
                 'id' => $invoice_id,
                 'description' => $request->description,
                 'comment' => $request->input('comment') ?: null,
+                'bonus_label' => $bonusLabel,
+                'bonus_amount' => $bonusAmountTtc,
                 'bill_date' => Carbon::createFromFormat('d/m/Y', $bill_date)->format('Y-m-d'),
                 'company_id' => $company->id,
                 'school_id' => $school->id,
@@ -232,6 +245,10 @@ class InvoiceController extends Controller
                 'electronic_invoice_status' => ElectronicInvoiceStatus::Ready,
                 'electronic_status_at' => Carbon::now(),
             ]);
+
+            if ($hasPlanningItems) {
+                $items = $this->invoiceService->appendBonusLine($invoice, $items);
+            }
 
             // 2. Génération et enregistrement physique du fichier via le Service
             // Le service retourne le chemin (ex: "invoices/2024/facture_001.pdf")
@@ -297,7 +314,9 @@ class InvoiceController extends Controller
             return redirect()->route('treasury.invoices.index');
         }
 
-        return view('invoice.edit', compact('invoice'));
+        $hasAgendaItems = $invoice->hasLinkedSessions();
+
+        return view('invoice.edit', compact('invoice', 'hasAgendaItems'));
     }
 
     /**
@@ -320,6 +339,10 @@ class InvoiceController extends Controller
             'id' => 'required',
             'description' => 'required',
             'comment' => 'nullable|string|max:2000',
+            'bonus_label' => 'nullable|string|max:255',
+            'bonus_amount' => 'nullable|numeric',
+            'bonus_amount_ht' => 'nullable|numeric',
+            'bonus_amount_ttc' => 'nullable|numeric',
             'amount' => 'nullable|numeric',
         ]);
 
@@ -330,9 +353,19 @@ class InvoiceController extends Controller
                 ->withErrors(['amount' => __('messages.invoice_amount_must_be_positive')]);
         }
 
+        $hasAgendaItems = $invoice->hasLinkedSessions();
+        [$bonusLabel, $bonusAmountTtc, $bonusError] = $this->parseBonusFromRequest($request, $hasAgendaItems);
+        if ($bonusError !== null) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['bonus_amount_ht' => $bonusError]);
+        }
+
         try {
             $invoice->description = $request->description;
             $invoice->comment = $request->input('comment') ?: null;
+            $invoice->bonus_label = $bonusLabel;
+            $invoice->bonus_amount = $bonusAmountTtc;
             $invoice->amount = Tools::amountTtcFromHt($amountHt);
             $invoice->created_at = $request->created_at;
             $invoice->paid_at = $request->paid_at;
@@ -430,7 +463,7 @@ class InvoiceController extends Controller
 
     private function mergeInvoiceDecimalFields(Request $request): void
     {
-        foreach (['amount', 'amount_ht', 'amount_ttc'] as $field) {
+        foreach (['amount', 'amount_ht', 'amount_ttc', 'bonus_amount', 'bonus_amount_ht', 'bonus_amount_ttc'] as $field) {
             if (! $request->exists($field) || $request->input($field) === null || $request->input($field) === '') {
                 continue;
             }
@@ -439,6 +472,37 @@ class InvoiceController extends Controller
             $normalized = str_replace(',', '.', $normalized);
             $request->merge([$field => $normalized]);
         }
+    }
+
+    /**
+     * @return array{0: ?string, 1: ?float, 2: ?string}
+     */
+    private function parseBonusFromRequest(Request $request, bool $allowed): array
+    {
+        if (! $allowed) {
+            return [null, null, null];
+        }
+
+        $bonusHt = Tools::invoiceOptionalHtFromForm(
+            $request->input('bonus_amount_ht'),
+            $request->input('bonus_amount_ttc'),
+            $request->input('bonus_amount'),
+        );
+
+        if ($bonusHt === null) {
+            return [null, null, null];
+        }
+
+        if ($bonusHt < 0) {
+            return [null, null, __('messages.invoice_bonus_must_not_be_negative')];
+        }
+
+        $label = trim((string) $request->input('bonus_label', ''));
+        if ($label === '') {
+            $label = (string) __('messages.invoice_bonus_default_label');
+        }
+
+        return [$label, Tools::amountTtcFromHt($bonusHt), null];
     }
 
     private function resolveCourseForSchool(mixed $courseId, School $school): ?Course
