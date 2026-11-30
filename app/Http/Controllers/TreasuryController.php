@@ -106,7 +106,7 @@ class TreasuryController extends Controller
             ->where('company_id', $companyId)
             ->when($year, fn ($query) => $query->where('year', $year))
             ->orderByDesc('year')
-            ->orderByDesc('month')
+            ->orderBy('month')
             ->get();
 
         $standaloneExpenses = Expense::where('company_id', $companyId)
