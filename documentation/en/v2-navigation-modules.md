@@ -20,7 +20,7 @@
 **Activity**
 
 3. **Schools** (terminology label) → `home`
-4. **Groups** → `group.index` (catalog). A school’s groups stay on that school’s Groups tab. Create a group from the course page (training = one course / mentoring = multi — [group management](group-management.md)).
+4. **Groups** → `group.index` (catalog). A school’s groups stay on that school’s Groups tab. Create a group from the course page, or attach an existing one from **Available groups** ([group management](group-management.md)).
 5. **Programs** (terminology label) → `program.index`
 
 **Finance**

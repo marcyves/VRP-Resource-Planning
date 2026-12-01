@@ -29,7 +29,7 @@ Mode is **per school** (`schools.context`), not company-wide — global screens 
 
 - School detail (`school.show`) — Mentoring badge, course table headers, billing “group → student”, tab labels via `@schoolMsg`
 - Edit form (`school.edit`) — “School mode” select
-- Course / activity page — labels + **students on multiple activities** (“available” section); in training, one group = one course
+- Course / activity page — mentoring labels; “available” section to attach an existing group / student (training and mentoring)
 - Group create/edit when opened from a course (`returnCourseId`) — shares `schoolContextSchool`
 
 ## Breadcrumb school switch
@@ -60,7 +60,7 @@ Without a shared school (dashboard, etc.), `@schoolMsg` falls back to `messages.
 
 ## See also
 
-- [Group management](group-management.md) — training one-course vs mentoring multi-activity rules
+- [Group management](group-management.md) — attaching a group / student to several courses
 - [V2 — navigation & modules](v2-navigation-modules.md)
 - [V2 — billing per school](v2-billing-per-school.md)
 - [Calendar import](calendar-import.md)

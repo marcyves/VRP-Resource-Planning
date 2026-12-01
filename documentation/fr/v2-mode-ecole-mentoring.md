@@ -29,7 +29,7 @@ Le mode est **par école** (`schools.context`), pas au niveau entreprise — les
 
 - Fiche école (`school.show`) — badge Mentoring, en-têtes tableau cours, colonne facturation « groupe → étudiant », libellés d’onglets via `@schoolMsg`
 - Formulaire d’édition (`school.edit`) — sélecteur « Mode de l’école »
-- Fiche cours / activité — libellés + **étudiants multi-activités** (section « disponibles ») ; en formation, un groupe = un seul cours
+- Fiche cours / activité — libellés mentoring ; section « disponibles » pour rattacher un groupe / étudiant existant (formation et mentoring)
 - Création / édition de groupe depuis un cours (`returnCourseId`) — partage `schoolContextSchool`
 
 ## Changement d’école dans le fil d’Ariane
@@ -60,7 +60,7 @@ Sans école partagée (dashboard, etc.), `@schoolMsg` retombe sur `messages.*`.
 
 ## Voir aussi
 
-- [Gestion des groupes](gestion-groupes.md) — une activité vs multi-activités en mentoring
+- [Gestion des groupes](gestion-groupes.md) — rattachement d’un groupe / étudiant à plusieurs cours
 - [V2 — navigation & modules](v2-navigation-modules.md)
 - [V2 — facturation par école](v2-facturation-par-ecole.md)
 - [Import calendrier](import-calendrier.md)

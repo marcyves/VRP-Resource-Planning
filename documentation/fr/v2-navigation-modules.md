@@ -20,7 +20,7 @@
 **Activité**
 
 3. **Écoles** (libellé terminologique) → `home`
-4. **Groupes** → `group.index` (catalogue). Les groupes d’une école restent l’onglet de sa fiche. La création se fait depuis la fiche cours (formation 1 cours / mentoring multi — [gestion des groupes](gestion-groupes.md)).
+4. **Groupes** → `group.index` (catalogue). Les groupes d’une école restent l’onglet de sa fiche. Création depuis la fiche cours, ou rattachement d’un groupe existant via **Groupes disponibles** ([gestion des groupes](gestion-groupes.md)).
 5. **Programmes** (libellé terminologique) → `program.index`
 
 **Finance**

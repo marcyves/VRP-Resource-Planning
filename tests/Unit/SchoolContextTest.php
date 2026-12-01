@@ -61,13 +61,13 @@ class SchoolContextTest extends TestCase
         $this->assertSame(__('messages.school_context_education'), $education->contextLabel());
     }
 
-    public function test_allows_multi_course_link_only_for_mentoring(): void
+    public function test_allows_multi_course_link_for_education_and_mentoring(): void
     {
         $mentoring = new School(['context' => SchoolContext::MENTORING]);
         $education = new School(['context' => SchoolContext::EDUCATION]);
 
         $this->assertTrue(SchoolContext::allowsMultiCourseLink($mentoring));
-        $this->assertFalse(SchoolContext::allowsMultiCourseLink($education));
+        $this->assertTrue(SchoolContext::allowsMultiCourseLink($education));
         $this->assertFalse(SchoolContext::allowsMultiCourseLink(null));
     }
 }

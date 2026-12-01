@@ -32,12 +32,12 @@ class SchoolContext
     }
 
     /**
-     * Mentoring schools allow a group/student on several courses/activities.
-     * Education schools: one group ↔ one course (UI + soft validation).
+     * A group (or mentoring student) can be linked to several courses/activities.
+     * Education and mentoring share the same pivot; the UI and validation allow reuse.
      */
     public static function allowsMultiCourseLink(?School $school): bool
     {
-        return self::isMentoring($school);
+        return $school !== null;
     }
 
     /**
