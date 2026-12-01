@@ -11,19 +11,14 @@
 | **Active** | Shown in planning. |
 | **Archived** | Hidden from planning; links kept. |
 
-Schema stays many-to-many. **Business rules are UI + validation**, by school mode:
-
-| School mode | Rule |
-|-------------|------|
-| **Training** (`education`) | One group ↔ **one** course |
-| **Mentoring** (`mentoring`) | One student ↔ **several** activities |
+Schema stays many-to-many. **Training and mentoring**: a group (or student) can be linked to **several** courses / activities. Mentoring labels stay distinct (student, activity).
 
 ## Recommended workflow
 
 1. Open a **school**, then a **course** (or activity).
 2. On the course page: **Create group** / student → auto-linked to that course.
 3. **Schedule**: only active groups linked to the course appear.
-4. **Mentoring only**: “Available students” to attach an existing student to another activity.
+4. **Reuse**: “Available groups” (mentoring: “Available students”) to attach an existing group to this course.
 5. **Archive** / **unlink** from the course page.
 
 **Activity → Groups** (`group.index`): browse catalog (active / inactive). **Create** from the course page.
@@ -38,9 +33,9 @@ Schema stays many-to-many. **Business rules are UI + validation**, by school mod
 
 ## Implementation
 
-- `CourseController@show` — groups hub; “available” section if mentoring.
-- `GroupController::linkGroupToCourse` — rejects a second course in training mode.
-- `SchoolContext::allowsMultiCourseLink`
+- `CourseController@show` — groups hub; “available” section in Edit mode (training and mentoring).
+- `GroupController::linkGroupToCourse` — attaches via `group_course` (several courses allowed).
+- `SchoolContext::allowsMultiCourseLink` — true whenever a school is in context.
 - `group.index` — catalog; create via `group.new` from a course.
 
 ## Links

@@ -40,15 +40,7 @@ class GroupController extends Controller
 
     private function linkGroupToCourse(Group $group, int $courseId): bool
     {
-        $course = $this->companyCourse($courseId);
-        $course->loadMissing('school');
-
-        if (! \App\Support\SchoolContext::allowsMultiCourseLink($course->school)
-            && $group->isLinkedToOtherCourse($courseId)) {
-            session()->flash('danger', __('messages.group_link_education_single'));
-
-            return false;
-        }
+        $this->companyCourse($courseId);
 
         GroupCourse::firstOrCreate([
             'group_id' => $group->id,
@@ -102,7 +94,7 @@ class GroupController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create(String $course_id)
+    public function create(string $course_id)
     {
         $linkCourseId = $this->resolveCourseIdForLink($course_id);
         if ($linkCourseId === null) {
@@ -123,14 +115,14 @@ class GroupController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, String $course_id)
+    public function store(Request $request, string $course_id)
     {
         $validated = $request->validate([
             'name' => 'required|max:255',
             'short_name' => 'required|min:3',
             'size' => 'required|min:0',
         ]);
-        
+
         $company_id = Auth::user()->company_id;
         $year = $request->year ?? now()->format('Y');
         $linkCourseId = $this->resolveCourseIdForLink($course_id);
@@ -141,15 +133,15 @@ class GroupController extends Controller
             return redirect()->route('home');
         }
 
-        try{
+        try {
             $group = Group::create([
-                    'name' => $request->name,
-                    'short_name' => $request->short_name,
-                    'size' => $request->size,
-                    'company_id' => $company_id,
-                    'active' => true,
-                    'year' => $year,
-                ]);
+                'name' => $request->name,
+                'short_name' => $request->short_name,
+                'size' => $request->size,
+                'company_id' => $company_id,
+                'active' => true,
+                'year' => $year,
+            ]);
 
             session()->flash('success', __('messages.group_saved_success'));
 
@@ -158,19 +150,18 @@ class GroupController extends Controller
             }
 
             return redirect(route('course.show', $linkCourseId));
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             // dd($e);
             session()->flash('danger', __('messages.group_save_error'));
 
             return redirect()->back();
-        }               
+        }
     }
 
     /**
      * Link the specified group to the current course.
      */
-    public function link(String $group_id)
+    public function link(string $group_id)
     {
         $course_id = session()->get('course_id');
 
@@ -194,7 +185,7 @@ class GroupController extends Controller
     /**
      * Switch the specified group active status.
      */
-    public function switch(String $group_id)
+    public function switch(string $group_id)
     {
         $group = $this->companyGroup($group_id);
         $group->active = ! $group->active;
@@ -206,7 +197,7 @@ class GroupController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function unlink(String $group_id)
+    public function unlink(string $group_id)
     {
         $course_id = session()->get('course_id');
 
@@ -240,7 +231,7 @@ class GroupController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(String $group_id)
+    public function edit(string $group_id)
     {
         $group = $this->companyGroup($group_id);
         $linkedCourses = $group->getCourses();
@@ -260,15 +251,15 @@ class GroupController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, String $group_id)
+    public function update(Request $request, string $group_id)
     {
         $validated = $request->validate([
             'name' => 'required|max:80',
             'short_name' => 'required|min:3',
             'size' => 'required|min:0',
         ]);
-        
-        try{
+
+        try {
             $group = $this->companyGroup($group_id);
             $group->name = $request->name;
             $group->short_name = $request->short_name;
@@ -288,19 +279,18 @@ class GroupController extends Controller
             }
 
             return redirect()->route('home');
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             // dd($e);
             session()->flash('danger', __('messages.group_save_error'));
 
             return redirect()->back();
-        }               
+        }
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(String $group_id)
+    public function destroy(string $group_id)
     {
         $group = $this->companyGroup($group_id);
 
@@ -308,17 +298,16 @@ class GroupController extends Controller
             $group->delete();
 
             session()->flash('success', __('messages.group_deleted_success'));
-    
-        }
-        catch (\Exception $e) {
-            if($e->getCode() == 23000){
+
+        } catch (\Exception $e) {
+            if ($e->getCode() == 23000) {
                 session()->flash('danger', __('messages.group_delete_in_use'));
 
-            }else{
+            } else {
                 // Unknown error
                 session()->flash('danger', $e->getMessage());
             }
-        }      
+        }
 
         return redirect()->back();
     }
