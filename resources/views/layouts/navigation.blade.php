@@ -14,7 +14,7 @@
             @if (Auth::user()->isSuperAdmin())
                 <span class="app-sidebar__app-tag">{{ __('messages.super_admin_platform') }}</span>
             @elseif (Auth::user()->company)
-                <a href="{{ route('company.show') }}" class="app-sidebar__app-tag">{{ Auth::user()->company->name }}</a>
+                <a href="{{ route('treasury.index') }}" class="app-sidebar__app-tag">{{ Auth::user()->company->name }}</a>
             @endif
         </div>
     </div>

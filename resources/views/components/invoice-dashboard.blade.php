@@ -19,93 +19,126 @@
     </header>
 
     <div class="invoice-dashboard-kpis">
-        <article class="invoice-metric invoice-metric--issued">
-            <p class="invoice-metric__title">
-                {{ trans_choice('messages.invoice_dashboard_issued_count_label', $totals['issued_count'], ['count' => $totals['issued_count']]) }}
-            </p>
-            <dl class="invoice-metric__amounts">
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ht') }}</dt>
-                    <dd class="money">{{ $formatMoney($totals['issued_amount_ht']) }}</dd>
-                </div>
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ttc') }}</dt>
-                    <dd class="money">{{ $formatMoney($totals['issued_amount']) }}</dd>
-                </div>
-            </dl>
-        </article>
-        <article class="invoice-metric invoice-metric--paid">
-            <p class="invoice-metric__title">
-                {{ trans_choice('messages.invoice_dashboard_collected_count_label', $totals['paid_count'], ['count' => $totals['paid_count']]) }}
-            </p>
-            <dl class="invoice-metric__amounts">
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ht') }}</dt>
-                    <dd class="money value-income">{{ $formatMoney($totals['paid_amount_ht']) }}</dd>
-                </div>
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ttc') }}</dt>
-                    <dd class="money value-income">{{ $formatMoney($totals['paid_amount']) }}</dd>
-                </div>
-            </dl>
-        </article>
-        <article class="invoice-metric invoice-metric--planned">
-            <p class="invoice-metric__title">
-                {{ trans_choice('messages.invoice_dashboard_planned_count_label', $totals['planned_count'], ['count' => $totals['planned_count']]) }}
-            </p>
-            <dl class="invoice-metric__amounts">
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ht') }}</dt>
-                    <dd class="money value-pending">{{ $formatMoney($totals['planned_amount_ht']) }}</dd>
-                </div>
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ttc') }}</dt>
-                    <dd class="money value-pending">{{ $formatMoney($totals['planned_amount_ttc']) }}</dd>
-                </div>
-            </dl>
-        </article>
-        <article class="invoice-metric invoice-metric--projected">
-            <p class="invoice-metric__title">{{ __('messages.invoice_dashboard_projected_budget') }}</p>
-            <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_projected_budget_hint') }}</p>
-            <dl class="invoice-metric__amounts">
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ht') }}</dt>
-                    <dd class="money value-total">{{ $formatMoney($totals['projected_amount_ht']) }}</dd>
-                </div>
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.amount_ttc') }}</dt>
-                    <dd class="money value-total">{{ $formatMoney($totals['projected_amount_ttc']) }}</dd>
-                </div>
-            </dl>
-        </article>
-        <article class="invoice-metric invoice-metric--hours">
-            <p class="invoice-metric__title">{{ __('messages.invoice_dashboard_hours_rate_card') }}</p>
-            <dl class="invoice-metric__amounts">
-                <dd class="invoice-metric__hours-value value-hours">{{ number_format($totals['worked_hours'], 1, ',', ' ') }} h</dd>
-                <div class="invoice-metric__amount-row">
-                    <dt>{{ __('messages.rate_short') }}</dt>
-                    <dd class="value-money">
-                        @if ($totals['hourly_rate'] !== null)
-                            {{ number_format($totals['hourly_rate'], 2, ',', ' ') }} €/h
-                        @else
-                            —
-                        @endif
-                    </dd>
-                </div>
-            </dl>
-            <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_rate_hint') }}</p>
-        </article>
-        <article class="invoice-metric invoice-metric--bank">
-            <p class="invoice-metric__title">{{ __('messages.bank_balance') }}</p>
-            <p class="invoice-metric__value value-total">
-                @if ($totals['bank_balance'] !== null)
-                    {{ $formatMoney($totals['bank_balance']) }}
-                @else
-                    —
-                @endif
-            </p>
-            <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_bank_hint') }}</p>
-        </article>
+        <div class="invoice-dashboard-kpis__row invoice-dashboard-kpis__row--invoices">
+            <article class="invoice-metric invoice-metric--issued">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="receipt" :size="20" /></span>
+                    {{ trans_choice('messages.invoice_dashboard_issued_count_label', $totals['issued_count'], ['count' => $totals['issued_count']]) }}
+                </p>
+                <dl class="invoice-metric__amounts">
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ht') }}</dt>
+                        <dd class="money">{{ $formatMoney($totals['issued_amount_ht']) }}</dd>
+                    </div>
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ttc') }}</dt>
+                        <dd class="money">{{ $formatMoney($totals['issued_amount']) }}</dd>
+                    </div>
+                </dl>
+            </article>
+            <article class="invoice-metric invoice-metric--paid">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="payed" :size="20" /></span>
+                    {{ trans_choice('messages.invoice_dashboard_collected_count_label', $totals['paid_count'], ['count' => $totals['paid_count']]) }}
+                </p>
+                <dl class="invoice-metric__amounts">
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ht') }}</dt>
+                        <dd class="money value-income">{{ $formatMoney($totals['paid_amount_ht']) }}</dd>
+                    </div>
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ttc') }}</dt>
+                        <dd class="money value-income">{{ $formatMoney($totals['paid_amount']) }}</dd>
+                    </div>
+                </dl>
+            </article>
+            <article class="invoice-metric invoice-metric--outstanding">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="coins" :size="20" /></span>
+                    {{ trans_choice('messages.invoice_dashboard_outstanding_count_label', $totals['outstanding_count'], ['count' => $totals['outstanding_count']]) }}
+                </p>
+                <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_outstanding_hint') }}</p>
+                <dl class="invoice-metric__amounts">
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ht') }}</dt>
+                        <dd class="money value-pending">{{ $formatMoney($totals['outstanding_amount_ht']) }}</dd>
+                    </div>
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ttc') }}</dt>
+                        <dd class="money value-pending">{{ $formatMoney($totals['outstanding_amount']) }}</dd>
+                    </div>
+                </dl>
+            </article>
+            <article class="invoice-metric invoice-metric--planned">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="calendar" :size="20" /></span>
+                    {{ trans_choice('messages.invoice_dashboard_planned_count_label', $totals['planned_count'], ['count' => $totals['planned_count']]) }}
+                </p>
+                <dl class="invoice-metric__amounts">
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ht') }}</dt>
+                        <dd class="money value-pending">{{ $formatMoney($totals['planned_amount_ht']) }}</dd>
+                    </div>
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ttc') }}</dt>
+                        <dd class="money value-pending">{{ $formatMoney($totals['planned_amount_ttc']) }}</dd>
+                    </div>
+                </dl>
+            </article>
+        </div>
+        <div class="invoice-dashboard-kpis__row invoice-dashboard-kpis__row--activity">
+            <article class="invoice-metric invoice-metric--projected">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="chart" :size="20" /></span>
+                    {{ __('messages.invoice_dashboard_projected_budget') }}
+                </p>
+                <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_projected_budget_hint') }}</p>
+                <dl class="invoice-metric__amounts">
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ht') }}</dt>
+                        <dd class="money value-total">{{ $formatMoney($totals['projected_amount_ht']) }}</dd>
+                    </div>
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.amount_ttc') }}</dt>
+                        <dd class="money value-total">{{ $formatMoney($totals['projected_amount_ttc']) }}</dd>
+                    </div>
+                </dl>
+            </article>
+            <article class="invoice-metric invoice-metric--hours">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="clock" :size="20" /></span>
+                    {{ __('messages.invoice_dashboard_hours_rate_card') }}
+                </p>
+                <dl class="invoice-metric__amounts">
+                    <dd class="invoice-metric__hours-value value-hours">{{ number_format($totals['worked_hours'], 1, ',', ' ') }} h</dd>
+                    <div class="invoice-metric__amount-row">
+                        <dt>{{ __('messages.rate_short') }}</dt>
+                        <dd class="value-money">
+                            @if ($totals['hourly_rate'] !== null)
+                                {{ number_format($totals['hourly_rate'], 2, ',', ' ') }} €/h
+                            @else
+                                —
+                            @endif
+                        </dd>
+                    </div>
+                </dl>
+                <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_rate_hint') }}</p>
+            </article>
+            <article class="invoice-metric invoice-metric--bank">
+                <p class="invoice-metric__title">
+                    <span class="invoice-metric__icon" aria-hidden="true"><x-rune-icon name="banknote" :size="20" /></span>
+                    {{ __('messages.bank_balance') }}
+                </p>
+                <p class="invoice-metric__value value-total">
+                    @if ($totals['bank_balance'] !== null)
+                        {{ $formatMoney($totals['bank_balance']) }}
+                    @else
+                        —
+                    @endif
+                </p>
+                <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_bank_hint') }}</p>
+            </article>
+        </div>
     </div>
 
     <div class="invoice-dashboard__chart">
