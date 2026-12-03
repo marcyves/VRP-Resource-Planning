@@ -70,6 +70,7 @@
             :direction="$direction"
             :filters="$filters"
             :electronic-invoicing-enabled="$electronicInvoicingEnabled ?? false"
+            :latest-invoice-id="$latestInvoiceId ?? null"
             empty-icon="coins"
         />
     </section>

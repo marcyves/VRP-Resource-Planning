@@ -96,6 +96,49 @@ class Invoice extends Model
             && $this->electronic_invoice_status === ElectronicInvoiceStatus::Ready;
     }
 
+    /**
+     * Last id in the company numbering series (same order as InvoiceService::calculateNextInvoiceId).
+     */
+    public static function latestIdForCompany(?int $companyId): ?string
+    {
+        if (! $companyId) {
+            return null;
+        }
+
+        $id = static::query()
+            ->where('company_id', $companyId)
+            ->orderByDesc('id')
+            ->value('id');
+
+        return $id !== null && $id !== '' ? (string) $id : null;
+    }
+
+    public function isLastInNumberingSeries(?string $latestId = null): bool
+    {
+        $latestId ??= static::latestIdForCompany($this->company_id !== null ? (int) $this->company_id : null);
+
+        return $latestId !== null && (string) $this->id === (string) $latestId;
+    }
+
+    /** Unpaid and last in the company series: the only invoice that may still be edited or deleted. */
+    public function canAlterDocument(?string $latestId = null): bool
+    {
+        return $this->paid_at === null && $this->isLastInNumberingSeries($latestId);
+    }
+
+    public function alterationLockMessage(?string $latestId = null): ?string
+    {
+        if ($this->canAlterDocument($latestId)) {
+            return null;
+        }
+
+        if ($this->paid_at) {
+            return (string) __('messages.invoice_paid_locked');
+        }
+
+        return (string) __('messages.invoice_series_locked');
+    }
+
     /** @var array<string, float|null> */
     protected static array $planningTotalHtCache = [];
 

@@ -4,6 +4,7 @@
     'direction' => 'desc',
     'filters' => [],
     'electronicInvoicingEnabled' => false,
+    'latestInvoiceId' => null,
     'emptyIcon' => 'inbox',
 ])
 
@@ -94,27 +95,29 @@
                     </a>
                     @if (Auth::user()->getMode() == 'Edit')
                         @php
-                        $isPaid = $bill->paid_at !== null;
+                            $isPaid = $bill->paid_at !== null;
+                            $canAlter = $bill->canAlterDocument($latestInvoiceId);
+                            $lockMessage = $bill->alterationLockMessage($latestInvoiceId);
                         @endphp
                         <form class="inline-form" action="{{ route('invoice.payed', $bill->id) }}" method="get">
                             <x-button-payed :paid="$isPaid" />
                         </form>
-                        @if ($isPaid)
-                            <button class="icon icon--edit icon--disabled" type="button" aria-label="{{ __('messages.invoice_paid_locked') }}" disabled>
+                        @if ($electronicInvoicingEnabled && $bill->canSubmitElectronic())
+                            <form class="inline-form" action="{{ route('invoice.submitElectronic', $bill->id) }}" method="post">
+                                @csrf
+                                <button type="submit" class="icon icon--e-invoice" title="{{ __('messages.electronic_invoice_submit') }}" aria-label="{{ __('messages.electronic_invoice_submit') }}">
+                                    <x-rune-icon name="e-invoice" :size="18" />
+                                </button>
+                            </form>
+                        @endif
+                        @if (! $canAlter)
+                            <button class="icon icon--edit icon--disabled" type="button" title="{{ $lockMessage }}" aria-label="{{ $lockMessage }}" disabled>
                                 <x-rune-icon name="edit" :size="18" />
                             </button>
-                            <button class="icon icon--delete icon--disabled" type="button" aria-label="{{ __('messages.invoice_paid_locked') }}" disabled>
+                            <button class="icon icon--delete icon--disabled" type="button" title="{{ $lockMessage }}" aria-label="{{ $lockMessage }}" disabled>
                                 <x-rune-icon name="trash" :size="18" />
                             </button>
                         @else
-                            @if ($electronicInvoicingEnabled && $bill->canSubmitElectronic())
-                                <form class="inline-form" action="{{ route('invoice.submitElectronic', $bill->id) }}" method="post">
-                                    @csrf
-                                    <button type="submit" class="icon icon--e-invoice" title="{{ __('messages.electronic_invoice_submit') }}" aria-label="{{ __('messages.electronic_invoice_submit') }}">
-                                        <x-rune-icon name="e-invoice" :size="18" />
-                                    </button>
-                                </form>
-                            @endif
                             <form class="inline-form" action="{{ route('invoice.edit', $bill->id) }}" method="get">
                                 <x-button-edit />
                             </form>
