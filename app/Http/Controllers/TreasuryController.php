@@ -172,6 +172,7 @@ class TreasuryController extends Controller
         ], fn ($value) => filled($value));
 
         $electronicInvoicingEnabled = $electronicInvoiceService->enabledForCompany($user->company);
+        $latestInvoiceId = Invoice::latestIdForCompany($user->company_id);
 
         return view('treasury.invoices', compact(
             'bills',
@@ -181,6 +182,7 @@ class TreasuryController extends Controller
             'direction',
             'filters',
             'electronicInvoicingEnabled',
+            'latestInvoiceId',
         ));
     }
 

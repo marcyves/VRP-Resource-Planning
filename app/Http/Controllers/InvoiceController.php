@@ -308,10 +308,8 @@ class InvoiceController extends Controller
         $this->authorizeInvoiceEditor();
         $this->authorizeInvoice($invoice);
 
-        if ($invoice->paid_at) {
-            session()->flash('danger', __('messages.invoice_paid_locked'));
-
-            return redirect()->route('treasury.invoices.index');
+        if ($redirect = $this->rejectLockedInvoice($invoice)) {
+            return $redirect;
         }
 
         $hasAgendaItems = $invoice->hasLinkedSessions();
@@ -327,10 +325,8 @@ class InvoiceController extends Controller
         $this->authorizeInvoiceEditor();
         $this->authorizeInvoice($invoice);
 
-        if ($invoice->paid_at) {
-            session()->flash('danger', __('messages.invoice_paid_locked'));
-
-            return redirect()->route('treasury.invoices.index');
+        if ($redirect = $this->rejectLockedInvoice($invoice)) {
+            return $redirect;
         }
 
         $this->mergeInvoiceDecimalFields($request);
@@ -461,6 +457,18 @@ class InvoiceController extends Controller
         }
     }
 
+    private function rejectLockedInvoice(Invoice $invoice): ?\Illuminate\Http\RedirectResponse
+    {
+        $message = $invoice->alterationLockMessage();
+        if ($message === null) {
+            return null;
+        }
+
+        session()->flash('danger', $message);
+
+        return redirect()->route('treasury.invoices.index');
+    }
+
     private function mergeInvoiceDecimalFields(Request $request): void
     {
         foreach (['amount', 'amount_ht', 'amount_ttc', 'bonus_amount', 'bonus_amount_ht', 'bonus_amount_ttc'] as $field) {
@@ -532,10 +540,8 @@ class InvoiceController extends Controller
         $this->authorizeInvoice($invoice);
 
         try {
-            if ($invoice->paid_at) {
-                session()->flash('danger', __('messages.invoice_paid_locked'));
-
-                return redirect()->back();
+            if ($redirect = $this->rejectLockedInvoice($invoice)) {
+                return $redirect;
             }
 
             $invoice->delete();

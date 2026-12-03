@@ -117,6 +117,7 @@ return [
     'mark_as_paid' => 'Marquer comme payée',
     'cancel_payment' => 'Annuler le paiement',
     'invoice_paid_locked' => 'Une facture payée ne peut plus être modifiée ni supprimée.',
+    'invoice_series_locked' => 'Seule la dernière facture de la série peut être modifiée ou supprimée (continuité de numérotation, CGI).',
     'invoice_details' => 'Détails d\'une facture',
     'invoice_edit' => 'Modifier une facture',
     'invoice_delete' => 'Supprimer une facture',

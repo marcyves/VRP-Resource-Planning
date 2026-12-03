@@ -51,6 +51,7 @@ return [
     'mark_as_paid' => 'Segna come pagata',
     'cancel_payment' => 'Annulla il pagamento',
     'invoice_paid_locked' => 'Una fattura pagata non può più essere modificata o eliminata.',
+    'invoice_series_locked' => 'Solo l’ultima fattura della serie può essere modificata o eliminata (numerazione continua, CGI).',
     'semester' => 'Semestro',
     'session_length' => 'Durata',
     'session_locked_by_invoice' => 'Questa sessione è collegata a una fattura e non può più essere modificata o eliminata.',

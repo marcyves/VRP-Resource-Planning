@@ -22,6 +22,7 @@ return [
     'mark_as_paid' => 'Mark as paid',
     'cancel_payment' => 'Cancel payment',
     'invoice_paid_locked' => 'A paid invoice can no longer be edited or deleted.',
+    'invoice_series_locked' => 'Only the latest invoice in the numbering series can be edited or deleted (CGI sequential numbering).',
     'group_create' => 'Create Group',
     'groups' => 'Groups',
     'groups_available' => 'Available Groups',
