@@ -5,23 +5,35 @@
 
     @php
         $unbilledSchools = $billingSchools->filter(fn (array $school) => ($school['unbilled_sessions'] ?? 0) > 0);
+        $periodSchoolCount = $billingSchools->count();
+        $periodBudgetTtc = (float) $billingSchools->sum('amount_ttc');
     @endphp
-    <p class="page-meta">
-        @if ($unbilledSchools->isNotEmpty())
-            <a class="planning-unbilled" href="{{ route('billing.prepare') }}">
-                {{ __('messages.planning_unbilled_link', [
-                    'hours' => $monthly_hours,
-                    'count' => $unbilledSchools->count(),
-                    'schools' => mb_strtolower(__('messages.schools')),
-                    'amount' => number_format($unbilledSchools->sum('unbilled_amount_ttc'), 2, ',', ' '),
-                ]) }}
-            </a>
-        @else
-            <span>{{ $monthly_hours }} {{ mb_strtolower(__('messages.hours')) }}</span>
-        @endif
-    </p>
 
     <section class="page-toolbar planning-toolbar">
+        <div class="planning-toolbar__stats">
+            @if ($unbilledSchools->isNotEmpty())
+                <a class="planning-toolbar__summary planning-unbilled" href="{{ route('billing.prepare') }}">
+            @else
+                <p class="planning-toolbar__summary">
+            @endif
+                    <span class="planning-toolbar__stat">
+                        <span class="planning-toolbar__stat-icon" aria-hidden="true"><x-rune-icon name="clock" :size="16" /></span>
+                        {{ $monthly_hours }} {{ mb_strtolower(__('messages.hours')) }}
+                    </span>
+                    <span class="planning-toolbar__stat">
+                        <span class="planning-toolbar__stat-icon" aria-hidden="true"><x-rune-icon name="school" :size="16" /></span>
+                        {{ $periodSchoolCount }} {{ mb_strtolower(__('messages.schools')) }}
+                    </span>
+                    <span class="planning-toolbar__stat">
+                        <span class="planning-toolbar__stat-icon" aria-hidden="true"><x-rune-icon name="wallet" :size="16" /></span>
+                        {{ number_format($periodBudgetTtc, 2, ',', ' ') }} €
+                    </span>
+            @if ($unbilledSchools->isNotEmpty())
+                </a>
+            @else
+                </p>
+            @endif
+        </div>
         <div class="page-toolbar__period planning-toolbar__period">
             <x-planning-view-toggle :view="$planningView" />
             <x-period-selector :years="$years" :months="$months" :current_year="$current_year" :current_month="$current_month" route="planning" />

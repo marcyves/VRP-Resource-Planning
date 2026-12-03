@@ -30,8 +30,49 @@
 }
 
 .planning-toolbar .period-controls {
-    margin-left: auto;
+    margin-left: 0;
     flex: 0 0 auto;
+}
+
+.planning-toolbar__stats {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 12rem;
+}
+
+.planning-toolbar__summary {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1rem;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.3;
+}
+
+a.planning-toolbar__summary {
+    text-decoration: none;
+}
+
+.planning-toolbar__stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.planning-toolbar__stat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.planning-toolbar__stat-icon .rune-icon {
+    width: 1rem;
+    height: 1rem;
 }
 
 .planning-toolbar__period {
@@ -427,6 +468,10 @@
     .planning-toolbar__period {
         margin-left: 0;
         justify-content: flex-end;
+    }
+
+    .planning-toolbar__stats {
+        flex: 1 1 auto;
     }
 }
 
