@@ -3,20 +3,28 @@
 <label for="sidebar-toggle" class="sidebar-backdrop" aria-hidden="true"></label>
 
 <aside class="app-sidebar" aria-label="{{ __('messages.nav_menu') }}">
+    @php
+        $brandHome = Auth::user()->isSuperAdmin()
+            ? route('super-admin.companies.index')
+            : route('treasury.index');
+        $brandLabel = Auth::user()->isSuperAdmin()
+            ? config('app.name')
+            : trim(config('app.name').' '.(Auth::user()->company?->name ?? ''));
+    @endphp
     <div class="app-sidebar__brand">
-        <a href="{{ Auth::user()->isSuperAdmin() ? route('super-admin.companies.index') : route('planning.index') }}" class="app-sidebar__brand-logo" aria-label="{{ config('app.name') }}">
+        <a href="{{ $brandHome }}" class="app-sidebar__brand-link" aria-label="{{ $brandLabel }}">
             <span class="app-sidebar__logo">
                 <x-application-logo />
             </span>
+            <span class="app-sidebar__brand-text">
+                <span class="app-sidebar__app-name">{{ config('app.name') }}</span>
+                @if (Auth::user()->isSuperAdmin())
+                    <span class="app-sidebar__app-tag">{{ __('messages.super_admin_platform') }}</span>
+                @elseif (Auth::user()->company)
+                    <span class="app-sidebar__app-tag">{{ Auth::user()->company->name }}</span>
+                @endif
+            </span>
         </a>
-        <div class="app-sidebar__brand-text">
-            <a href="{{ Auth::user()->isSuperAdmin() ? route('super-admin.companies.index') : route('planning.index') }}" class="app-sidebar__app-name">{{ config('app.name') }}</a>
-            @if (Auth::user()->isSuperAdmin())
-                <span class="app-sidebar__app-tag">{{ __('messages.super_admin_platform') }}</span>
-            @elseif (Auth::user()->company)
-                <a href="{{ route('treasury.index') }}" class="app-sidebar__app-tag">{{ Auth::user()->company->name }}</a>
-            @endif
-        </div>
     </div>
 
     <nav class="app-sidebar__nav">

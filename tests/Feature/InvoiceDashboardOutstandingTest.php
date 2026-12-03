@@ -143,12 +143,42 @@ class InvoiceDashboardOutstandingTest extends TestCase
     {
         $context = $this->makeContext();
 
-        $this->actingAs($context['admin'])
+        $html = $this->actingAs($context['admin'])
             ->get(route('planning.index'))
             ->assertOk()
-            ->assertSee('href="'.e(route('treasury.index')).'"', false)
-            ->assertSee($context['company']->name, false)
-            ->assertSee('class="app-sidebar__app-tag">'.$context['company']->name, false);
+            ->getContent();
+
+        $this->assertBrandOpensTreasury($html, $context['company']->name);
+    }
+
+    public function test_brand_logo_and_app_name_do_not_open_agenda(): void
+    {
+        $context = $this->makeContext();
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('home'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertBrandOpensTreasury($html, $context['company']->name);
+    }
+
+    private function assertBrandOpensTreasury(string $html, string $companyName): void
+    {
+        $this->assertTrue(
+            (bool) preg_match('/class="app-sidebar__brand"(.*?)class="app-sidebar__nav"/s', $html, $matches),
+            'Sidebar brand block should be present'
+        );
+
+        $brand = $matches[1];
+        $treasury = e(route('treasury.index'));
+        $planning = e(route('planning.index'));
+
+        $this->assertStringContainsString($treasury, $brand);
+        $this->assertStringContainsString('app-sidebar__brand-link', $brand);
+        $this->assertStringContainsString($companyName, $brand);
+        $this->assertStringNotContainsString($planning, $brand);
+        $this->assertStringNotContainsString('app-sidebar__brand-logo', $brand);
     }
 
     /**
