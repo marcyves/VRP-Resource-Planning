@@ -53,6 +53,7 @@ class InvoiceDashboardService
         ) {
             $issued = $this->filterInvoicesByMonth($issuedInvoices, 'bill_date', $month);
             $paid = $this->filterInvoicesByMonth($paidInvoices, 'paid_at', $month);
+            $outstanding = $issued->filter(fn (Invoice $invoice) => blank($invoice->paid_at));
             [$workedHours, $workedAmountHt, $plannedCount, $plannedAmountHt] = $this->planningMetrics($schools, $year, $month);
             $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->endOfDay();
             $bank = $this->bankBalanceService->totalAt($bankAccounts, $treasuryBalance, $companyId, $year, $monthEnd);
@@ -66,6 +67,9 @@ class InvoiceDashboardService
                 'paid_count' => $paid->count(),
                 'paid_amount' => (float) $paid->sum(fn (Invoice $invoice) => $invoice->amountTtc()),
                 'paid_amount_ht' => (float) $paid->sum(fn (Invoice $invoice) => $invoice->amountHt()),
+                'outstanding_count' => $outstanding->count(),
+                'outstanding_amount' => (float) $outstanding->sum(fn (Invoice $invoice) => $invoice->amountTtc()),
+                'outstanding_amount_ht' => (float) $outstanding->sum(fn (Invoice $invoice) => $invoice->amountHt()),
                 'worked_hours' => $workedHours,
                 'worked_amount_ht' => $workedAmountHt,
                 'hourly_rate' => $workedHours > 0 ? $workedAmountHt / $workedHours : null,
@@ -83,6 +87,9 @@ class InvoiceDashboardService
             'paid_count' => (int) $months->sum('paid_count'),
             'paid_amount' => (float) $months->sum('paid_amount'),
             'paid_amount_ht' => (float) $months->sum('paid_amount_ht'),
+            'outstanding_count' => (int) $months->sum('outstanding_count'),
+            'outstanding_amount' => (float) $months->sum('outstanding_amount'),
+            'outstanding_amount_ht' => (float) $months->sum('outstanding_amount_ht'),
             'worked_hours' => (float) $months->sum('worked_hours'),
             'worked_amount_ht' => (float) $months->sum('worked_amount_ht'),
             'hourly_rate' => $months->sum('worked_hours') > 0
