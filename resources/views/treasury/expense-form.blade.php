@@ -1,14 +1,22 @@
+@php
+    $standaloneForm = $expense->exists
+        ? ! filled($expense->expense_report_id)
+        : request()->boolean('standalone');
+    $includeInReport = filter_var(old(
+        'include_in_expense_report',
+        $expense->exists
+            ? filled($expense->expense_report_id)
+            : (filled($expense->expense_report_id) || ! request()->boolean('standalone'))
+    ), FILTER_VALIDATE_BOOLEAN);
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
-        <h2>{{ $expense->exists ? __('messages.expense_edit') : __('messages.expense_create') }}</h2>
+        <h2>{{ $expense->exists ? __('messages.expense_edit') : ($standaloneForm ? __('messages.expense_create_standalone') : __('messages.expense_create')) }}</h2>
     </x-slot>
 
     <section>
-        @php
-            $includeInReport = old('include_in_expense_report', (bool) $expense->expense_report_id || !request('standalone'));
-        @endphp
-
-        <form
+        <form>
             class="group-form treasury-expense-form nice-form"
             method="post"
             action="{{ $expense->exists ? route('treasury.expenses.update', $expense) : route('treasury.expenses.store') }}"
