@@ -39,7 +39,8 @@ class BankBillingAccountCardTest extends TestCase
         $this->assertStringContainsString('bank-account-card__billing-btn', $html);
         $this->assertStringContainsString('var(--rune-duotone-primary', $html);
         $this->assertStringNotContainsString(route('treasury.bank.accounts.make-billing', $current), $html);
-        $this->assertStringContainsString(__('messages.billing_bank_account_current'), $html);
+        $this->assertStringContainsString('bank-card__badge', $html);
+        $this->assertStringNotContainsString('Ce compte est le compte de facturation.', $html);
         $this->assertSame(1, substr_count($html, 'bank-account-card--billing'));
     }
 
@@ -63,6 +64,7 @@ class BankBillingAccountCardTest extends TestCase
         $this->assertStringNotContainsString(route('treasury.bank.accounts.make-billing', $other), $html);
         $this->assertStringContainsString(route('treasury.bank.accounts.make-billing', $current), $html);
         $this->assertStringContainsString('bank-account-card--billing', $html);
+        $this->assertStringNotContainsString('Ce compte est le compte de facturation.', $html);
     }
 
     public function test_cannot_make_another_company_account_the_billing_account(): void
@@ -91,7 +93,8 @@ class BankBillingAccountCardTest extends TestCase
 
         $this->assertStringNotContainsString(route('treasury.bank.accounts.make-billing', $other), $html);
         $this->assertStringNotContainsString(route('treasury.bank.accounts.make-billing', $current), $html);
-        $this->assertStringContainsString(__('messages.billing_bank_account_current'), $html);
+        $this->assertStringContainsString('bank-card__badge', $html);
+        $this->assertStringNotContainsString('Ce compte est le compte de facturation.', $html);
     }
 
     public function test_existing_put_still_updates_the_company_billing_account(): void

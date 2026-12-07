@@ -155,7 +155,6 @@
                                     </span>
                                     <span class="bank-card__badge">{{ __('messages.billing_bank_account') }}</span>
                                 </p>
-                                <p class="bank-account-card__billing-hint">{{ __('messages.billing_bank_account_current') }}</p>
                             @elseif (Auth::user()->getMode() == 'Edit')
                                 <form action="{{ route('treasury.bank.accounts.make-billing', $account) }}" method="post" class="bank-account-card__billing-form">
                                     @csrf

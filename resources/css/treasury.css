@@ -733,13 +733,6 @@ main form.treasury-balance-form--inline .btn {
     height: 1.125rem;
 }
 
-.bank-account-card__billing-hint {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 0.75rem;
-    line-height: 1.35;
-}
-
 .bank-account-card__billing-form {
     margin: 0;
 }
