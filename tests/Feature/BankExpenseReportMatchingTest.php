@@ -1,0 +1,394 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Bank;
+use App\Models\BankAccount;
+use App\Models\BankReconciliation;
+use App\Models\BankStatementImport;
+use App\Models\BankStatementLine;
+use App\Models\Company;
+use App\Models\Expense;
+use App\Models\ExpenseReport;
+use App\Models\Invoice;
+use App\Models\School;
+use App\Models\Status;
+use App\Models\User;
+use App\Services\BankStatement\BankReconciliationService;
+use Database\Seeders\StatusSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BankExpenseReportMatchingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(StatusSeeder::class);
+        $this->app->setLocale('fr');
+    }
+
+    public function test_debit_suggestions_hide_report_expense_lines_and_show_report_mention_with_month(): void
+    {
+        $context = $this->makeBankContext();
+        $report = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50],
+            ['label' => 'Restaurant client', 'amount' => 107.50],
+        ]);
+        $standalone = $this->makeStandaloneExpense($context['company']->id, 'Abonnement logiciel', 150);
+
+        $import = $this->makeImport($context);
+        $debit = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-28',
+            'label' => 'VIREMENT REMBOURSEMENT NDF',
+            'debit' => 150,
+            'credit' => 0,
+            'amount' => -150,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $expectedReport = __('messages.bank_match_expense_report', [
+            'period' => $report->periodLabel(),
+        ]);
+
+        $this->assertStringContainsString('expense_report:'.$report->id, $html);
+        $this->assertStringContainsString($expectedReport, $html);
+        $this->assertStringContainsString('Note de frais', $html);
+        $this->assertStringContainsString('avril 2026', mb_strtolower($html));
+        $this->assertStringNotContainsString('Péage autoroute', $html);
+        $this->assertStringNotContainsString('Restaurant client', $html);
+        $this->assertStringContainsString('expense:'.$standalone->id, $html);
+        $this->assertStringContainsString('Abonnement logiciel', $html);
+
+        $candidates = app(BankReconciliationService::class)
+            ->matchCandidates($debit, $context['company']->id);
+
+        $this->assertTrue($candidates['expense_reports']->contains('id', $report->id));
+        $this->assertTrue($candidates['expenses']->contains('id', $standalone->id));
+        $this->assertCount(1, $candidates['expenses']);
+        $this->assertFalse(
+            $candidates['expenses']->contains(fn (Expense $expense) => filled($expense->expense_report_id))
+        );
+    }
+
+    public function test_standalone_expense_remains_a_debit_candidate(): void
+    {
+        $context = $this->makeBankContext();
+        $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Hôtel mission', 'amount' => 210],
+        ]);
+        $standalone = $this->makeStandaloneExpense($context['company']->id, 'Fournitures bureau', 54.20);
+
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-12',
+            'label' => 'CB FOURNITURES',
+            'debit' => 54.20,
+            'credit' => 0,
+            'amount' => -54.20,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('expense:'.$standalone->id, $html);
+        $this->assertStringContainsString('Fournitures bureau', $html);
+        $this->assertStringNotContainsString('Hôtel mission', $html);
+    }
+
+    public function test_credit_line_keeps_invoice_matching_and_ignores_expense_reports(): void
+    {
+        $context = $this->makeBankContext();
+        $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Taxi aéroport', 'amount' => 80],
+        ]);
+        $invoice = Invoice::create([
+            'id' => 'XDM26001',
+            'description' => 'Prestation avril',
+            'bill_date' => '2026-04-05',
+            'amount' => 480,
+            'company_id' => $context['company']->id,
+            'school_id' => $context['school']->id,
+        ]);
+
+        $import = $this->makeImport($context);
+        $credit = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-20',
+            'label' => 'VIR CLIENT',
+            'debit' => 0,
+            'credit' => 480,
+            'amount' => 480,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('invoice:'.$invoice->id, $html);
+        $this->assertStringContainsString('XDM26001', $html);
+        $this->assertStringNotContainsString('Taxi aéroport', $html);
+        $this->assertStringNotContainsString('expense_report:', $html);
+
+        $candidates = app(BankReconciliationService::class)
+            ->matchCandidates($credit, $context['company']->id);
+
+        $this->assertTrue($candidates['invoices']->contains('id', $invoice->id));
+        $this->assertTrue($candidates['expenses']->isEmpty());
+        $this->assertTrue($candidates['expense_reports']->isEmpty());
+    }
+
+    public function test_matching_expense_report_reimbursement_does_not_point_individual_lines(): void
+    {
+        $context = $this->makeBankContext();
+        $report = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50],
+            ['label' => 'Restaurant client', 'amount' => 107.50],
+        ]);
+
+        $import = $this->makeImport($context);
+        $line = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-28',
+            'label' => 'VIREMENT REMBOURSEMENT NDF',
+            'debit' => 150,
+            'credit' => 0,
+            'amount' => -150,
+            'row_index' => 1,
+        ]);
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense_report:'.$report->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('bank_reconciliations', [
+            'bank_statement_line_id' => $line->id,
+            'company_id' => $context['company']->id,
+            'reconcilable_type' => ExpenseReport::class,
+            'reconcilable_id' => $report->id,
+        ]);
+        $this->assertSame(1, BankReconciliation::query()->count());
+
+        $fresh = $report->fresh();
+        $this->assertSame('paid', $fresh->status);
+        $this->assertSame('2026-04-28', \Carbon\Carbon::parse($fresh->reimbursed_at)->toDateString());
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $expectedReport = __('messages.bank_match_expense_report', [
+            'period' => $report->periodLabel(),
+        ]);
+
+        $this->assertStringContainsString($expectedReport, $html);
+        $this->assertStringNotContainsString('Péage autoroute', $html);
+        $this->assertStringNotContainsString('Restaurant client', $html);
+    }
+
+    public function test_cannot_match_an_expense_that_belongs_to_a_report(): void
+    {
+        $context = $this->makeBankContext();
+        $report = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50],
+        ]);
+        $reportExpense = $report->expenses()->first();
+
+        $import = $this->makeImport($context);
+        $line = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-10',
+            'label' => 'CB PEAGE',
+            'debit' => 42.50,
+            'credit' => 0,
+            'amount' => -42.50,
+            'row_index' => 1,
+        ]);
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense:'.$reportExpense->id,
+            ]);
+
+        $this->assertDatabaseMissing('bank_reconciliations', [
+            'reconcilable_type' => Expense::class,
+            'reconcilable_id' => $reportExpense->id,
+        ]);
+        $this->assertFalse($line->fresh()->isReconciled());
+    }
+
+    public function test_candidates_are_scoped_to_company(): void
+    {
+        $context = $this->makeBankContext();
+        $other = $this->makeBankContext('Autre SARL', 'AUT');
+
+        $ownReport = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Train Paris', 'amount' => 90],
+        ]);
+        $foreignReport = $this->makeValidatedReport($other['company']->id, [
+            ['label' => 'Train Lyon', 'amount' => 90],
+        ]);
+        $foreignStandalone = $this->makeStandaloneExpense($other['company']->id, 'Dépense étrangère', 90);
+
+        $import = $this->makeImport($context);
+        $line = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-18',
+            'label' => 'VIR NDF',
+            'debit' => 90,
+            'credit' => 0,
+            'amount' => -90,
+            'row_index' => 1,
+        ]);
+
+        $candidates = app(BankReconciliationService::class)
+            ->matchCandidates($line, $context['company']->id);
+
+        $this->assertTrue($candidates['expense_reports']->contains('id', $ownReport->id));
+        $this->assertFalse($candidates['expense_reports']->contains('id', $foreignReport->id));
+        $this->assertFalse($candidates['expenses']->contains('id', $foreignStandalone->id));
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('expense_report:'.$ownReport->id, $html);
+        $this->assertStringNotContainsString('expense_report:'.$foreignReport->id, $html);
+        $this->assertStringNotContainsString('Train Lyon', $html);
+        $this->assertStringNotContainsString('Dépense étrangère', $html);
+        $this->assertStringNotContainsString('Train Paris', $html);
+    }
+
+    /**
+     * @return array{admin: User, company: Company, school: School, bank: Bank, account: BankAccount}
+     */
+    private function makeBankContext(string $companyName = 'XDM Consulting', string $prefix = 'XDM'): array
+    {
+        $company = Company::factory()->create([
+            'name' => $companyName,
+            'bill_prefix' => $prefix,
+        ]);
+
+        $admin = User::factory()->create([
+            'company_id' => $company->id,
+            'status_id' => Status::ADMIN,
+            'mode' => 'Edit',
+            'password' => 'password',
+        ]);
+
+        $school = School::query()->create([
+            'name' => 'Client '.$prefix,
+            'code' => $prefix.'1',
+            'company_id' => $company->id,
+        ]);
+
+        $bank = Bank::create([
+            'company_id' => $company->id,
+            'name' => 'Crédit Agricole '.$prefix,
+        ]);
+
+        $account = BankAccount::create([
+            'bank_id' => $bank->id,
+            'company_id' => $company->id,
+            'account_number' => '000'.$company->id,
+            'label' => 'Compte principal',
+            'active' => true,
+        ]);
+
+        return compact('admin', 'company', 'school', 'bank', 'account');
+    }
+
+    private function makeImport(array $context): BankStatementImport
+    {
+        return BankStatementImport::create([
+            'company_id' => $context['company']->id,
+            'bank_account_id' => $context['account']->id,
+            'user_id' => $context['admin']->id,
+            'file_name' => 'releve-avril.xlsx',
+            'account_number' => $context['account']->account_number,
+            'account_label' => $context['account']->label,
+            'period_start' => '2026-04-01',
+            'period_end' => '2026-04-30',
+            'lines_count' => 0,
+        ]);
+    }
+
+    /**
+     * @param  array{operation_date: string, label: string, debit: float, credit: float, amount: float, row_index: int}  $attrs
+     */
+    private function makeLine(BankStatementImport $import, BankAccount $account, array $attrs): BankStatementLine
+    {
+        $line = BankStatementLine::create([
+            'bank_statement_import_id' => $import->id,
+            'bank_account_id' => $account->id,
+            'company_id' => $import->company_id,
+            'operation_date' => $attrs['operation_date'],
+            'label' => $attrs['label'],
+            'debit' => $attrs['debit'],
+            'credit' => $attrs['credit'],
+            'amount' => $attrs['amount'],
+            'line_hash' => hash('sha256', implode('|', [
+                $attrs['operation_date'],
+                $attrs['label'],
+                $attrs['row_index'],
+            ])),
+            'row_index' => $attrs['row_index'],
+        ]);
+
+        $import->increment('lines_count');
+
+        return $line;
+    }
+
+    /**
+     * @param  array<int, array{label: string, amount: float}>  $lines
+     */
+    private function makeValidatedReport(int $companyId, array $lines, int $month = 4, int $year = 2026): ExpenseReport
+    {
+        $report = ExpenseReport::create([
+            'company_id' => $companyId,
+            'year' => $year,
+            'month' => $month,
+            'status' => 'validated',
+            'submitted_at' => sprintf('%d-%02d-20', $year, $month),
+        ]);
+
+        foreach ($lines as $line) {
+            Expense::create([
+                'company_id' => $companyId,
+                'expense_report_id' => $report->id,
+                'expense_date' => sprintf('%d-%02d-12', $year, $month),
+                'label' => $line['label'],
+                'amount' => $line['amount'],
+                'tax_amount' => 20,
+            ]);
+        }
+
+        return $report->fresh();
+    }
+
+    private function makeStandaloneExpense(int $companyId, string $label, float $amount): Expense
+    {
+        return Expense::create([
+            'company_id' => $companyId,
+            'expense_date' => '2026-04-08',
+            'label' => $label,
+            'amount' => $amount,
+            'tax_amount' => 20,
+        ]);
+    }
+}

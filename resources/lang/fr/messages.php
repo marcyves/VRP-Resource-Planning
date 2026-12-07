@@ -490,7 +490,7 @@ return [
     'bank_match_invoices_same_client' => 'Les factures doivent appartenir au même client.',
     'bank_match_invoices_amount_mismatch' => 'Le total des factures ne correspond pas au montant de l\'opération.',
     'bank_match_expense' => 'Frais : :label (:amount €)',
-    'bank_match_expense_report' => 'Note de frais :period (:amount €)',
+    'bank_match_expense_report' => 'Note de frais :period',
     'period' => 'Période',
     'monthly_treasury_histogram' => 'Histogramme mensuel',
     'bank_balance' => 'Solde bancaire',

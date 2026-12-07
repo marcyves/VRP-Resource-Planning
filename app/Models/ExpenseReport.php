@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\TerminologyLocale;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,5 +36,12 @@ class ExpenseReport extends Model
     public function bankReconciliation(): MorphOne
     {
         return $this->morphOne(BankReconciliation::class, 'reconcilable');
+    }
+
+    public function periodLabel(): string
+    {
+        return ucfirst(Carbon::create((int) $this->year, (int) $this->month, 1)
+            ->locale(TerminologyLocale::normalizeBaseLocale(app()->getLocale()))
+            ->translatedFormat('F Y'));
     }
 }

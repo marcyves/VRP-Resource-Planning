@@ -258,6 +258,7 @@ class BankReconciliationService
         abort_unless($line->isDebit(), 422);
 
         return Expense::where('company_id', $companyId)
+            ->whereNull('expense_report_id')
             ->whereDoesntHave('bankReconciliation')
             ->whereKey($id)
             ->firstOrFail();
@@ -420,6 +421,7 @@ class BankReconciliationService
         $to = Carbon::parse($date)->addDays($windowDays);
 
         $base = Expense::where('company_id', $companyId)
+            ->whereNull('expense_report_id')
             ->whereDoesntHave('bankReconciliation');
 
         $strict = (clone $base)

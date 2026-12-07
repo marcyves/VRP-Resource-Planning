@@ -125,8 +125,8 @@ Le parser crée un `BankStatementImport` et une `BankStatementLine` par opérati
 |----------------|-------|--------|
 | Crédit | Une facture | Facture de la même entreprise, sans rapprochement bancaire existant, comparée au crédit via `Invoice::amountTtc()` |
 | Crédit | Groupe de factures | Au moins deux factures, même école, total TTC à 0,02 EUR près de la ligne bancaire |
-| Débit | Dépense | Dépense de la même entreprise, sans rapprochement bancaire existant |
-| Débit | Note de frais | Les notes suggérées appartiennent à la même entreprise, sans rapprochement existant, avec statut `validated` ou `paid` |
+| Débit | Dépense hors note | Dépense de la même entreprise, `expense_report_id` null, sans rapprochement bancaire existant. Les lignes d’une note de frais sont omises : elles ont été payées sur le compte personnel |
+| Débit | Note de frais | Les notes suggérées appartiennent à la même entreprise, sans rapprochement existant, avec statut `validated` ou `paid`. On pointe le **remboursement** de la note. L’interface n’affiche que la mention de la note de frais et son mois, jamais le détail des dépenses |
 
 Les suggestions automatiques privilégient les montants à **0,02 EUR** près et les dates dans une fenêtre de **45 jours**. Pour les crédits de facture, le montant comparé est TTC, même lorsqu'une ligne ancienne nécessite une normalisation HT/TTC. Si aucune suggestion stricte n'existe, l'écran peut afficher d'autres enregistrements non rapprochés : il faut donc vérifier montant, date et libellé avant validation.
 
@@ -175,6 +175,7 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 | Ligne encore non rapprochée | La somme rapprochée diffère du montant absolu de plus de 0,02 EUR |
 | Facture absente des suggestions | Elle peut déjà avoir un rapprochement bancaire ou appartenir à une autre entreprise |
 | Note de frais absente des suggestions | Les suggestions incluent seulement les notes `validated` ou `paid`, non rapprochées |
+| Les dépenses d’une note apparaissent au pointage | Elles ne doivent pas. Le débit propose les dépenses hors note (`expense_report_id` null) et le remboursement de la note (mention + mois), pas les lignes payées sur le compte personnel |
 | Nouvelle dépense sur une note déjà validée | `store` fait un `firstOrCreate` du mois et n'exige pas `draft`. Modifier ou supprimer ces lignes renvoie ensuite **403** |
 | Décocher « inclure dans une note » laisse la ligne sur la note | L'édition reposte un `expense_report_id` caché ; un id renseigné rattache encore la ligne |
 | Le total **Soumises** semble un quatrième statut | Cette ligne est `status = draft` |

@@ -474,7 +474,7 @@ return [
     'bank_match_invoices_same_client' => 'All invoices must belong to the same client.',
     'bank_match_invoices_amount_mismatch' => 'The invoice total does not match the transaction amount.',
     'bank_match_expense' => 'Expense: :label (:amount €)',
-    'bank_match_expense_report' => 'Expense report :period (:amount €)',
+    'bank_match_expense_report' => 'Expense report :period',
     'period' => 'Period',
     'monthly_treasury_histogram' => 'Monthly histogram',
     'bank_balance' => 'Bank balance',
