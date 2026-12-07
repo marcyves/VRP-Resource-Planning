@@ -57,6 +57,11 @@ class BankStatementLine extends Model
         return (float) $this->reconciliations()->sum('matched_amount');
     }
 
+    public function remainingAmount(): float
+    {
+        return round(max(0, $this->absoluteAmount() - $this->matchedAmount()), 2);
+    }
+
     public function isReconciled(): bool
     {
         $matched = $this->matchedAmount();
@@ -66,6 +71,11 @@ class BankStatementLine extends Model
         }
 
         return abs($matched - $this->absoluteAmount()) <= 0.02;
+    }
+
+    public function isPartiallyReconciled(): bool
+    {
+        return $this->matchedAmount() > 0.02 && ! $this->isReconciled();
     }
 
     public function isCredit(): bool

@@ -128,9 +128,9 @@ Le parser crée un `BankStatementImport` et une `BankStatementLine` par opérati
 | Débit | Dépense hors note | Dépense de la même entreprise, `expense_report_id` null, sans rapprochement bancaire existant. Les lignes d’une note de frais sont omises : elles ont été payées sur le compte personnel |
 | Débit | Note de frais | Les notes suggérées appartiennent à la même entreprise, sans rapprochement existant, avec statut `validated` ou `paid`. On pointe le **remboursement** de la note. L’interface n’affiche que la mention de la note de frais et son mois, jamais le détail des dépenses |
 
-Les suggestions automatiques privilégient les montants à **0,02 EUR** près et les dates dans une fenêtre de **45 jours**. Pour les crédits de facture, le montant comparé est TTC, même lorsqu'une ligne ancienne nécessite une normalisation HT/TTC. Si aucune suggestion stricte n'existe, l'écran peut afficher d'autres enregistrements non rapprochés : il faut donc vérifier montant, date et libellé avant validation.
+Les suggestions automatiques privilégient les montants à **0,02 EUR** près du **reste à pointer** et les dates dans une fenêtre de **45 jours**. Pour les crédits de facture, le montant comparé est TTC, même lorsqu'une ligne ancienne nécessite une normalisation HT/TTC. Si aucune suggestion stricte n'existe, l'écran peut afficher d'autres factures non rapprochées dont le TTC tient dans le reste : il faut donc vérifier montant, date et libellé avant validation.
 
-Une ligne bancaire est considérée comme totalement rapprochée quand la somme des `matched_amount` est à **0,02 EUR** près du montant absolu de la ligne (`BankStatementLine::isReconciled()`).
+Une ligne bancaire est considérée comme totalement rapprochée quand la somme des `matched_amount` est à **0,02 EUR** près du montant absolu de la ligne (`BankStatementLine::isReconciled()`). Tant que le reste est supérieur à 0,02 EUR, l'écran affiche **Pointage partiel** et le **reste à pointer**.
 
 ## Effets de bord
 
@@ -161,7 +161,7 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 
 - Renseigner la date et le montant d'ouverture du compte avant de s'appuyer sur les KPIs de solde.
 - Sélectionner le compte bancaire de facturation lorsqu'un seul compte doit alimenter les soldes du tableau de bord factures.
-- Utiliser le rapprochement multi-factures seulement quand le paiement couvre plusieurs factures d'une même école.
+- Utiliser le rapprochement multi-factures quand un client paie plusieurs factures à la fois. Si toutes les factures ne sont pas encore identifiées, pointer celles qui collent et laisser le reste à pointer.
 - Traiter le dérapprochement comme une suppression de lien : corriger manuellement les champs de paiement si un mauvais rapprochement avait marqué un enregistrement comme payé.
 - Décocher **Inclure dans une note de frais mensuelle** pour une charge hors note. Le bouton **Créer une dépense** part avec la case cochée.
 - Lire `tax_amount` comme un pourcentage de TVA (défaut 20) et `amount` comme le TTC.
@@ -172,8 +172,8 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 |----------|--------------|
 | Import refusé | Le fichier est `.xlsx`, contient les colonnes Date / libellé / débit / crédit et des lignes d'opération |
 | Import bancaire invisible | L'import et le compte sélectionné appartiennent à l'entreprise de l'utilisateur connecté |
-| Ligne encore non rapprochée | La somme rapprochée diffère du montant absolu de plus de 0,02 EUR |
-| Facture absente des suggestions | Elle peut déjà avoir un rapprochement bancaire ou appartenir à une autre entreprise |
+| Ligne encore non rapprochée | La somme rapprochée diffère du montant absolu de plus de 0,02 EUR. Un **reste à pointer** signifie un pointage partiel : continuer avec les factures manquantes. |
+| Facture absente des suggestions | Elle peut déjà avoir un rapprochement bancaire, appartenir à une autre entreprise, un autre client que les factures déjà pointées, ou dépasser le reste à pointer |
 | Note de frais absente des suggestions | Les suggestions incluent seulement les notes `validated` ou `paid`, non rapprochées |
 | Les dépenses d’une note apparaissent au pointage | Elles ne doivent pas. Le débit propose les dépenses hors note (`expense_report_id` null) et le remboursement de la note (mention + mois), pas les lignes payées sur le compte personnel |
 | Nouvelle dépense sur une note déjà validée | `store` fait un `firstOrCreate` du mois et n'exige pas `draft`. Modifier ou supprimer ces lignes renvoie ensuite **403** |

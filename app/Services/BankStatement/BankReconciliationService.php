@@ -18,6 +18,8 @@ use RuntimeException;
 
 class BankReconciliationService
 {
+    private const AMOUNT_TOLERANCE = 0.02;
+
     public function __construct(
         private readonly CaBankStatementParser $parser = new CaBankStatementParser,
     ) {}
@@ -86,15 +88,17 @@ class BankReconciliationService
      */
     public function matchCandidates(BankStatementLine $line, int $companyId): array
     {
-        $amount = $line->absoluteAmount();
+        $amount = $line->remainingAmount();
         $date = $line->operation_date;
-        $tolerance = 0.02;
+        $tolerance = self::AMOUNT_TOLERANCE;
         $windowDays = 45;
 
         if ($line->isCredit()) {
+            $schoolId = $this->matchedInvoiceSchoolId($line);
+
             return [
-                'invoices' => $this->invoiceCandidates($companyId, $amount, $date, $tolerance, $windowDays),
-                'invoice_groups' => $this->invoiceGroupCandidates($companyId, $amount, $date, $tolerance, $windowDays),
+                'invoices' => $this->invoiceCandidates($companyId, $amount, $date, $tolerance, $windowDays, $schoolId),
+                'invoice_groups' => $this->invoiceGroupCandidates($companyId, $amount, $date, $tolerance, $windowDays, $schoolId),
                 'expenses' => collect(),
                 'expense_reports' => collect(),
             ];
@@ -119,6 +123,11 @@ class BankReconciliationService
         $matchedAmount = $reconcilable instanceof Invoice
             ? $reconcilable->amountTtc()
             : $line->absoluteAmount();
+
+        if ($reconcilable instanceof Invoice) {
+            $this->assertSameClientAsMatchedInvoices($line, $reconcilable);
+            $this->assertAmountFitsRemaining($matchedAmount, $line->remainingAmount());
+        }
 
         return DB::transaction(function () use ($line, $reconcilable, $companyId, $matchedAmount) {
             $reconciliation = BankReconciliation::create([
@@ -170,9 +179,8 @@ class BankReconciliationService
 
         $total = $invoices->sum(fn (Invoice $invoice) => $invoice->amountTtc());
 
-        if (abs($total - $line->absoluteAmount()) > 0.02) {
-            throw new RuntimeException(__('messages.bank_match_invoices_amount_mismatch'));
-        }
+        $this->assertSameClientAsMatchedInvoices($line, $invoices->first());
+        $this->assertAmountFitsRemaining($total, $line->remainingAmount());
 
         return DB::transaction(function () use ($line, $invoices, $companyId) {
             $reconciliations = collect();
@@ -275,6 +283,40 @@ class BankReconciliationService
             ->firstOrFail();
     }
 
+    private function assertAmountFitsRemaining(float $amount, float $remaining): void
+    {
+        if ($amount - $remaining > self::AMOUNT_TOLERANCE) {
+            throw new RuntimeException(__('messages.bank_match_amount_exceeds_remaining', [
+                'amount' => number_format($remaining, 2, ',', ' '),
+            ]));
+        }
+    }
+
+    private function assertSameClientAsMatchedInvoices(BankStatementLine $line, Invoice $invoice): void
+    {
+        $lockedSchoolId = $this->matchedInvoiceSchoolId($line);
+
+        if ($lockedSchoolId && (int) $invoice->school_id !== $lockedSchoolId) {
+            throw new RuntimeException(__('messages.bank_match_invoices_same_client'));
+        }
+    }
+
+    private function matchedInvoiceSchoolId(BankStatementLine $line): ?int
+    {
+        $reconciliations = $line->relationLoaded('reconciliations')
+            ? $line->reconciliations
+            : $line->reconciliations()->with('reconcilable')->get();
+
+        $schoolIds = $reconciliations
+            ->filter(fn (BankReconciliation $item) => $item->reconcilable instanceof Invoice)
+            ->map(fn (BankReconciliation $item) => $item->reconcilable->school_id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        return $schoolIds->count() === 1 ? (int) $schoolIds->first() : null;
+    }
+
     private function applyReconciliationSideEffects(BankStatementLine $line, Invoice|Expense|ExpenseReport $reconcilable): void
     {
         $date = $line->operation_date;
@@ -306,21 +348,24 @@ class BankReconciliationService
         }
     }
 
-    private function invoiceCandidates(int $companyId, float $amount, $date, float $tolerance, int $windowDays): Collection
+    private function invoiceCandidates(int $companyId, float $amount, $date, float $tolerance, int $windowDays, ?int $schoolId = null): Collection
     {
         $from = Carbon::parse($date)->subDays($windowDays);
         $to = Carbon::parse($date)->addDays($windowDays);
 
         $base = Invoice::where('company_id', $companyId)
             ->whereDoesntHave('bankReconciliation')
-            ->with('school');
+            ->with('school')
+            ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId));
+
+        $fitsRemaining = fn (Invoice $invoice) => $invoice->amountTtc() <= $amount + $tolerance;
 
         $strict = (clone $base)
             ->whereBetween('bill_date', [$from, $to])
             ->get()
             ->filter(fn (Invoice $invoice) => abs($invoice->amountTtc() - $amount) <= $tolerance);
 
-        $pool = $strict->isNotEmpty() ? $strict : $base->get();
+        $pool = $strict->isNotEmpty() ? $strict : $base->get()->filter($fitsRemaining);
 
         return $pool
             ->sortBy('id')
@@ -330,7 +375,7 @@ class BankReconciliationService
     /**
      * @return Collection<int, object{school: \App\Models\School|null, invoices: Collection<int, Invoice>, total: float}>
      */
-    private function invoiceGroupCandidates(int $companyId, float $amount, $date, float $tolerance, int $windowDays): Collection
+    private function invoiceGroupCandidates(int $companyId, float $amount, $date, float $tolerance, int $windowDays, ?int $schoolId = null): Collection
     {
         $from = Carbon::parse($date)->subDays($windowDays);
         $to = Carbon::parse($date)->addDays($windowDays);
@@ -338,8 +383,10 @@ class BankReconciliationService
         $invoices = Invoice::where('company_id', $companyId)
             ->whereDoesntHave('bankReconciliation')
             ->whereNotNull('school_id')
+            ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId))
             ->with('school')
-            ->get();
+            ->get()
+            ->filter(fn (Invoice $invoice) => $invoice->amountTtc() <= $amount + $tolerance);
 
         $groups = collect();
 

@@ -138,7 +138,7 @@
                 </thead>
                 <tbody>
                     @forelse ($lines as $line)
-                        <tr @class(['bank-line--reconciled' => $line->isReconciled()])>
+                        <tr @class(['bank-line--reconciled' => $line->isReconciled(), 'bank-line--partial' => $line->isPartiallyReconciled()])>
                             <td class="date">@formatDate($line->operation_date)</td>
                             <td class="bank-line__label">{{ $line->label }}</td>
                             <td class="money">@if($line->debit > 0)@money($line->debit)@endif</td>
@@ -153,13 +153,26 @@
                                             @endforeach
                                         </ul>
                                     @endif
+                                @elseif ($line->isPartiallyReconciled())
+                                    <span class="status-chip treasury-status treasury-status--partial">{{ __('messages.bank_match_partial') }}</span>
+                                    <p class="bank-line__remaining">
+                                        <span class="bank-line__remaining-icon" aria-hidden="true">
+                                            <x-rune-icon name="coins" :size="16" />
+                                        </span>
+                                        {{ __('messages.bank_match_remaining', ['amount' => number_format($line->remainingAmount(), 2, ',', ' ')]) }}
+                                    </p>
+                                    <ul class="bank-line__reconciliation-details">
+                                        @foreach ($line->reconciliations as $reconciliation)
+                                            <li>{{ $reconcilableLabel($reconciliation) }}</li>
+                                        @endforeach
+                                    </ul>
                                 @else
                                     <span class="status-chip treasury-status treasury-status--draft">{{ __('messages.unreconciled') }}</span>
                                 @endif
                             </td>
                             @if (Auth::user()->getMode() == 'Edit')
                                 <td class="bank-line__actions">
-                                    @if ($line->isReconciled())
+                                    @if ($line->isReconciled() || $line->isPartiallyReconciled())
                                         @php $firstReconciliation = $line->reconciliations->first(); @endphp
                                         @if ($firstReconciliation)
                                             <form action="{{ route('treasury.bank.imports.unmatch', [$import, $firstReconciliation]) }}" method="post">
@@ -168,7 +181,8 @@
                                                 <x-button-secondary type="submit" class="btn--compact">{{ __('messages.unmatch') }}</x-button-secondary>
                                             </form>
                                         @endif
-                                    @else
+                                    @endif
+                                    @if (! $line->isReconciled())
                                         @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect()]; @endphp
                                         <form action="{{ route('treasury.bank.imports.match', [$import, $line]) }}" method="post" class="bank-match-form">
                                             @csrf

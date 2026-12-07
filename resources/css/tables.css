@@ -148,6 +148,11 @@
     color: var(--chip-info-text);
 }
 
+.treasury-status--partial {
+    background: var(--chip-warning-bg);
+    color: var(--chip-warning-text);
+}
+
 .status-chip--paid {
     background: var(--chip-success-bg);
     color: var(--chip-success-text);

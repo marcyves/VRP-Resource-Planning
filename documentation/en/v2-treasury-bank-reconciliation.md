@@ -128,9 +128,9 @@ The parser stores a `BankStatementImport` and one `BankStatementLine` per operat
 | Debit | Standalone expense | Expense must belong to the same company, have `expense_report_id` null, and not already have a bank reconciliation. Lines on a note de frais are omitted: they were paid on the personal account |
 | Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid`. The match target is the **reimbursement** of the note. The UI shows only the report mention and its month, never the individual expenses |
 
-Auto-suggestions prefer amount matches within **EUR 0.02** and dates within **45 days**. For invoice credits, the compared amount is TTC, even when a legacy row needs HT/TTC normalization. If no strict suggestion exists, the screen can still show unmatched records, so operators should verify amount, date, and label before confirming a match.
+Auto-suggestions prefer amount matches within **EUR 0.02** of the **amount still to match** and dates within **45 days**. For invoice credits, the compared amount is TTC, even when a legacy row needs HT/TTC normalization. If no strict suggestion exists, the screen can still show unmatched invoices whose TTC fits the remainder, so operators should verify amount, date, and label before confirming a match.
 
-A bank line is considered fully reconciled when the sum of its `matched_amount` values is within **EUR 0.02** of the absolute line amount (`BankStatementLine::isReconciled()`).
+A bank line is considered fully reconciled when the sum of its `matched_amount` values is within **EUR 0.02** of the absolute line amount (`BankStatementLine::isReconciled()`). While the remainder is greater than EUR 0.02, the screen shows **Partial match** and the **amount still to match**.
 
 ## Side effects
 
@@ -161,7 +161,7 @@ Statement-line deduplication uses account, operation date, label, debit, and cre
 
 - Configure bank account opening date and opening amount before relying on balance KPIs.
 - Select the billing bank account when only one account should drive invoice dashboard bank balances.
-- Reconcile invoice groups only when the payment covers multiple invoices from the same school.
+- Use grouped invoice matching when a client pays several invoices at once. If not every invoice is identified yet, match the ones that fit and leave the remainder still to match.
 - Treat unmatch as a link removal only; adjust payment fields manually if the previous match marked a record paid incorrectly.
 - Uncheck **Include in expense report** when the charge should stay off the monthly note. The create button starts with that box checked.
 - Treat `tax_amount` as a VAT percent (default 20), and `amount` as incl-VAT.
@@ -172,8 +172,8 @@ Statement-line deduplication uses account, operation date, label, debit, and cre
 |---------|-------|
 | Import rejected | File is `.xlsx`, has recognizable Date / label / debit / credit columns, and contains operation rows |
 | Bank import not visible | The import and selected bank account belong to the authenticated user's company |
-| Line remains unreconciled | Sum of matched amounts differs from the absolute bank amount by more than EUR 0.02 |
-| Invoice absent from suggestions | It may already have a bank reconciliation or belong to another company |
+| Line remains unreconciled | Sum of matched amounts differs from the absolute bank amount by more than EUR 0.02. An **amount still to match** means a partial match: continue with the missing invoices. |
+| Invoice absent from suggestions | It may already have a bank reconciliation, belong to another company, belong to a different client than invoices already matched, or exceed the amount still to match |
 | Expense report absent from suggestions | Suggestions only include reports that are `validated` or `paid` and not already reconciled |
 | Individual expenses of a note appear as match candidates | They should not. Debit matching lists standalone expenses (`expense_report_id` null) and the report reimbursement (mention + month), not the lines paid on the personal account |
 | New expense landed on a validated note | `store` uses `firstOrCreate` for that month and does not require `draft`. Edit and delete of its lines then return **403** |

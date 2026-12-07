@@ -363,9 +363,7 @@ class BankController extends Controller
             if (preg_match('/^invoices:(.+)$/', $validated['match_ref'], $parts)) {
                 $invoiceIds = array_filter(explode(',', $parts[1]));
                 $reconciliations = $this->reconciliationService->matchInvoices($line, $invoiceIds, $import->company_id);
-                session()->flash('success', __('messages.bank_match_invoices_success', [
-                    'count' => $reconciliations->count(),
-                ]));
+                $this->flashMatchResult($line, $reconciliations->count());
             } elseif (preg_match('/^(invoice|expense|expense_report):(.+)$/', $validated['match_ref'], $parts)) {
                 $this->reconciliationService->match(
                     $line,
@@ -373,7 +371,7 @@ class BankController extends Controller
                     $parts[2],
                     $import->company_id,
                 );
-                session()->flash('success', __('messages.bank_match_success'));
+                $this->flashMatchResult($line);
             } else {
                 session()->flash('danger', __('messages.bank_match_invalid_type'));
 
@@ -399,6 +397,29 @@ class BankController extends Controller
         session()->flash('success', __('messages.bank_unmatch_success'));
 
         return redirect()->back();
+    }
+
+    private function flashMatchResult(BankStatementLine $line, ?int $invoiceCount = null): void
+    {
+        $remaining = $line->remainingAmount();
+
+        if ($remaining > 0.02) {
+            session()->flash('success', __('messages.bank_match_partial_success', [
+                'amount' => number_format($remaining, 2, ',', ' '),
+            ]));
+
+            return;
+        }
+
+        if ($invoiceCount !== null && $invoiceCount >= 2) {
+            session()->flash('success', __('messages.bank_match_invoices_success', [
+                'count' => $invoiceCount,
+            ]));
+
+            return;
+        }
+
+        session()->flash('success', __('messages.bank_match_success'));
     }
 
     /**
