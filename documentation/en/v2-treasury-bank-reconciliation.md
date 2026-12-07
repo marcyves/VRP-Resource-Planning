@@ -123,10 +123,10 @@ The parser stores a `BankStatementImport` and one `BankStatementLine` per operat
 
 | Bank line | Match target | Rules |
 |-----------|--------------|-------|
-| Credit | One invoice | Invoice must belong to the same company, not already have a bank reconciliation, and TTC ≤ the amount still to match (EUR 0.02 tolerance). A partial match is allowed: the payment may cover only some of the invoices. |
-| Credit | Invoice group | At least two invoices, same school (and the same client as invoices already matched on the line), total TTC ≤ the amount still to match |
-| Debit | Expense | Expense must belong to the same company and not already have a bank reconciliation |
-| Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid` |
+| Credit | One invoice | Invoice must belong to the same company, not already have a bank reconciliation, and match the bank credit using `Invoice::amountTtc()` |
+| Credit | Invoice group | At least two invoices, same school, total TTC within EUR 0.02 of the bank line |
+| Debit | Standalone expense | Expense must belong to the same company, have `expense_report_id` null, and not already have a bank reconciliation. Lines on a note de frais are omitted: they were paid on the personal account |
+| Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid`. The match target is the **reimbursement** of the note. The UI shows only the report mention and its month, never the individual expenses |
 
 Auto-suggestions prefer amount matches within **EUR 0.02** of the **amount still to match** and dates within **45 days**. For invoice credits, the compared amount is TTC, even when a legacy row needs HT/TTC normalization. If no strict suggestion exists, the screen can still show unmatched invoices whose TTC fits the remainder, so operators should verify amount, date, and label before confirming a match.
 
@@ -175,6 +175,7 @@ Statement-line deduplication uses account, operation date, label, debit, and cre
 | Line remains unreconciled | Sum of matched amounts differs from the absolute bank amount by more than EUR 0.02. An **amount still to match** means a partial match: continue with the missing invoices. |
 | Invoice absent from suggestions | It may already have a bank reconciliation, belong to another company, belong to a different client than invoices already matched, or exceed the amount still to match |
 | Expense report absent from suggestions | Suggestions only include reports that are `validated` or `paid` and not already reconciled |
+| Individual expenses of a note appear as match candidates | They should not. Debit matching lists standalone expenses (`expense_report_id` null) and the report reimbursement (mention + month), not the lines paid on the personal account |
 | New expense landed on a validated note | `store` uses `firstOrCreate` for that month and does not require `draft`. Edit and delete of its lines then return **403** |
 | Unchecking “include in report” kept the line on the note | Edit posts a hidden `expense_report_id`; a filled id still attaches the line |
 | “Submitted” total looks like a fourth status | That row is `status = draft` |

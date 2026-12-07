@@ -7,7 +7,9 @@ use App\Models\BankAccount;
 use App\Models\BankReconciliation;
 use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
+use App\Models\Invoice;
 use App\Services\BankStatement\BankReconciliationService;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -321,7 +323,11 @@ class BankController extends Controller
 
         $import->load([
             'bankAccount.bank',
-            'lines.reconciliations.reconcilable.school',
+            'lines.reconciliations.reconcilable' => function (MorphTo $morphTo) {
+                $morphTo->morphWith([
+                    Invoice::class => ['school'],
+                ]);
+            },
         ]);
 
         [$lines, $sort, $direction, $reconciledFilter] = $this->filteredStatementLines($import, $request);
