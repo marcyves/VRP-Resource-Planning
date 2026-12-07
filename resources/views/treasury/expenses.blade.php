@@ -3,6 +3,8 @@
         <h2>{{ __('messages.expenses') }} @if($current_year !== 'all'){{ $year }}@endif</h2>
     </x-slot>
 
+    <x-expense-module-tabs active="reports" />
+
     <section class="page-toolbar">
         <x-year-filter />
         @if(Auth::user()->getMode() == "Edit")
@@ -12,9 +14,18 @@
         @endif
     </section>
 
+    <x-kpi-grid class="treasury-expense-kpis" :items="[[
+        'icon' => 'receipt',
+        'variant' => 'total',
+        'label' => __('messages.expense_report_annual_total'),
+        'value' => number_format((float) $expenseReportAnnualTotal, 2).'€',
+        'hint' => trans_choice('messages.expense_report_annual_total_hint', $expenseReportCount, ['count' => $expenseReportCount]),
+    ]]" />
+
     <section id="expense-reports">
         <header class="treasury-section-header">
             <h3>{{ __('messages.expense_reports') }}</h3>
+            <strong class="treasury-section-header__total">@money($expenseReportAnnualTotal)</strong>
         </header>
 
         @if($reports->isEmpty())

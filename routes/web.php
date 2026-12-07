@@ -181,6 +181,7 @@ Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(functi
     Route::post('/treasury/reports/{expenseReport}/pay', [TreasuryController::class, 'payReport'])->name('treasury.reports.pay');
     Route::get('/treasury/reports/{expenseReport}/pdf', [TreasuryController::class, 'downloadReportPdf'])->name('treasury.reports.pdf');
     Route::get('/treasury/expenses', [TreasuryController::class, 'expenses'])->name('treasury.expenses.index');
+    Route::get('/treasury/expenses/categories', [TreasuryController::class, 'expenseCategories'])->name('treasury.expenses.categories');
     Route::get('/treasury/expenses/create', [TreasuryController::class, 'createExpense'])->name('treasury.expenses.create');
     Route::post('/treasury/expenses', [TreasuryController::class, 'storeExpense'])->name('treasury.expenses.store');
     Route::get('/treasury/expenses/{expense}/edit', [TreasuryController::class, 'editExpense'])->name('treasury.expenses.edit');

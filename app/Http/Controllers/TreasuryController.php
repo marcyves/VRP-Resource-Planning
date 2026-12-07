@@ -6,6 +6,7 @@ use App\Models\BankAccount;
 use App\Models\BankStatementLine;
 use App\Models\Company;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\ExpenseReport;
 use App\Models\Invoice;
 use App\Models\TreasuryBalance;
@@ -115,11 +116,61 @@ class TreasuryController extends Controller
             ->orderByDesc('expense_date')
             ->get();
 
+        $expenseReportAnnualTotal = $reports->sum(fn ($report) => $report->expenses->sum('amount'));
+        $expenseReportCount = $reports->count();
+
         return view('treasury.expenses', compact(
             'current_year',
             'year',
             'reports',
             'standaloneExpenses',
+            'expenseReportAnnualTotal',
+            'expenseReportCount',
+        ));
+    }
+
+    public function expenseCategories()
+    {
+        $user = Auth::user();
+        $companyId = $user->company_id;
+        $current_year = session('current_year', now()->format('Y'));
+        $year = $current_year === 'all' ? null : (int) $current_year;
+
+        $expenses = Expense::where('company_id', $companyId)
+            ->when($year, fn ($query) => $query->whereYear('expense_date', $year))
+            ->get();
+
+        $categoryTotals = $expenses
+            ->groupBy(fn (Expense $expense) => filled($expense->category) ? $expense->category : '')
+            ->map(function ($group, $key) {
+                return [
+                    'name' => $key === '' ? null : $key,
+                    'count' => $group->count(),
+                    'amount_ht' => $group->sum(fn (Expense $expense) => $expense->amountHt()),
+                    'amount_ttc' => $group->sum(fn (Expense $expense) => $expense->amountTtc()),
+                ];
+            })
+            ->sort(function (array $left, array $right) {
+                if ($left['name'] === null) {
+                    return 1;
+                }
+                if ($right['name'] === null) {
+                    return -1;
+                }
+
+                return strcasecmp($left['name'], $right['name']);
+            })
+            ->values();
+
+        $categoryTotalHt = $categoryTotals->sum('amount_ht');
+        $categoryTotalTtc = $categoryTotals->sum('amount_ttc');
+
+        return view('treasury.expense-categories', compact(
+            'current_year',
+            'year',
+            'categoryTotals',
+            'categoryTotalHt',
+            'categoryTotalTtc',
         ));
     }
 
@@ -390,7 +441,10 @@ class TreasuryController extends Controller
             'amount' => $validated['amount'],
             'tax_amount' => $validated['tax_amount'] ?? $this->defaultTaxRate(),
             'vat_non_recoverable' => $request->boolean('vat_non_recoverable'),
-            'category' => $validated['category'] ?? null,
+            'category' => ExpenseCategory::rememberForCompany(
+                Auth::user()->company_id,
+                $validated['category'] ?? null
+            ),
             'payment_method' => $validated['payment_method'] ?? null,
             'is_recurring' => $request->boolean('is_recurring'),
             'recurring_frequency' => $request->boolean('is_recurring') ? ($validated['recurring_frequency'] ?? null) : null,
@@ -463,6 +517,22 @@ class TreasuryController extends Controller
         abort_unless($record->company_id === Auth::user()->company_id, 403);
     }
 
+    private function companyCategoryNames(int $companyId)
+    {
+        $catalog = ExpenseCategory::where('company_id', $companyId)
+            ->orderBy('name')
+            ->pluck('name');
+
+        $used = Expense::where('company_id', $companyId)
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+
+        return $catalog->merge($used)->unique()->sortBy(fn ($name) => mb_strtolower((string) $name))->values();
+    }
+
     private function expenseOptions(): array
     {
         $companyId = Auth::user()->company_id;
@@ -474,12 +544,7 @@ class TreasuryController extends Controller
                 ->distinct()
                 ->orderBy('vendor')
                 ->pluck('vendor'),
-            'categories' => Expense::where('company_id', $companyId)
-                ->whereNotNull('category')
-                ->where('category', '!=', '')
-                ->distinct()
-                ->orderBy('category')
-                ->pluck('category'),
+            'categories' => $this->companyCategoryNames($companyId),
         ];
     }
 
