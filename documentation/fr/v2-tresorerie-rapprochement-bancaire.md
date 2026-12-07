@@ -23,6 +23,8 @@ Le parcours bancaire relie les opérations réelles aux enregistrements VRP sans
 | Banques, comptes et imports | `/treasury/bank` | `BankController@index`, `resources/views/treasury/bank/index.blade.php` |
 | Détail d'un relevé importé | `/treasury/bank/imports/{import}` | `BankController@show`, `resources/views/treasury/bank/show.blade.php` |
 | Note de frais | `/treasury/reports/{expenseReport}` | `TreasuryController@showReport`, `resources/views/treasury/report.blade.php` |
+| Dépenses | `/treasury/expenses` | `TreasuryController@expenses`, `resources/views/treasury/expenses.blade.php` |
+| Totaux par catégorie | `/treasury/expenses/categories` | `TreasuryController@expenseCategories`, `resources/views/treasury/expense-categories.blade.php` |
 | Créer / modifier une dépense | `/treasury/expenses/create`, `/treasury/expenses/{expense}/edit` | `TreasuryController`, `resources/views/treasury/expense-form.blade.php` |
 
 Les anciennes URLs `/treasury/reconciliation*` redirigent vers les écrans banque.
@@ -36,7 +38,7 @@ Les sorties sont limitées à l'entreprise (`expenses.company_id`, `expense_repo
 | Ligne de note | `expenses.expense_report_id` renseigné | `/treasury` `#expense-reports` |
 | Dépense hors note | `expense_report_id` null | `#standalone-expenses` |
 
-L'année de la synthèse est `current_year` en session. La valeur `all` utilise quand même l'année civile courante pour la carte de solde, la liste des notes et les dépenses hors note.
+L'année de la synthèse est `current_year` en session. La valeur `all` utilise quand même l'année civile courante pour la carte de solde, la liste des notes et les dépenses hors note. `/treasury/expenses` affiche le total TTC annuel des notes de frais (hors lignes autonomes) et un onglet **Catégories** sur `/treasury/expenses/categories` avec les totaux HT/TTC par catégorie pour toutes les dépenses de l'année.
 
 ### Création et édition
 
@@ -50,7 +52,7 @@ Les boutons (créer, modifier, supprimer, valider, payer) ne s'affichent qu'en m
 | `amount` | Numérique ≥ 0, obligatoire. C'est le montant **TTC** des totaux, du PDF et du rapprochement |
 | `tax_amount` | Numérique optionnel **0–100**. C'est un **pourcentage de TVA**, pas un montant (libellé « TVA % »). Vide → **20** en base. HT affiché = `amount / (1 + pourcentage/100)` |
 | `payment_date` | Hors note seulement. Forcé à `null` dès que la ligne est sur une note |
-| `vendor`, `category`, `payment_method` | Optionnels, max 255. Les listes fournisseur et catégorie reprennent les valeurs déjà saisies pour l'entreprise |
+| `vendor`, `category`, `payment_method` | Optionnels, max 255. La liste fournisseur reprend les valeurs déjà saisies. La catégorie reste sur `expenses.category` ; les noms uniques utilisés sont aussi enregistrés par entreprise dans `expense_categories` et proposés dans la liste (un nouveau nom reste possible) |
 | `notes` | Validé et fillable, mais le formulaire **n'a pas de champ notes** |
 | Lien note | Case `include_in_expense_report` **ou** `expense_report_id` posté. Le mois vient de `expense_date` via `firstOrCreate` sur `(company_id, year, month)`, sauf un envoi non récurrent qui fournit `expense_report_id` (cet id est utilisé tel quel) |
 

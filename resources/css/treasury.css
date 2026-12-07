@@ -411,6 +411,17 @@ main form.treasury-balance-form--inline .btn {
     font-weight: 600;
 }
 
+.treasury-section-header__total {
+    color: var(--text-heading);
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.treasury-expense-kpis {
+    max-width: 24rem;
+}
+
 .treasury-report-toolbar {
     display: grid;
     justify-items: end;

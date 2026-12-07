@@ -23,6 +23,8 @@ The bank flow is designed to connect real bank operations to VRP records without
 | Bank accounts and imports | `/treasury/bank` | `BankController@index`, `resources/views/treasury/bank/index.blade.php` |
 | Imported statement details | `/treasury/bank/imports/{import}` | `BankController@show`, `resources/views/treasury/bank/show.blade.php` |
 | Expense report | `/treasury/reports/{expenseReport}` | `TreasuryController@showReport`, `resources/views/treasury/report.blade.php` |
+| Expenses | `/treasury/expenses` | `TreasuryController@expenses`, `resources/views/treasury/expenses.blade.php` |
+| Totals by category | `/treasury/expenses/categories` | `TreasuryController@expenseCategories`, `resources/views/treasury/expense-categories.blade.php` |
 | Create / edit expense | `/treasury/expenses/create`, `/treasury/expenses/{expense}/edit` | `TreasuryController`, `resources/views/treasury/expense-form.blade.php` |
 
 Legacy `/treasury/reconciliation*` URLs redirect to the bank screens.
@@ -36,7 +38,7 @@ Outflows are company-scoped (`expenses.company_id`, `expense_reports.company_id`
 | Report line | `expenses.expense_report_id` set | `/treasury` `#expense-reports` |
 | Standalone expense | `expense_report_id` null | `#standalone-expenses` |
 
-The summary year is session `current_year`. The value `all` still uses the current calendar year for the closing card, the report list, and standalone expenses.
+The summary year is session `current_year`. The value `all` still uses the current calendar year for the closing card, the report list, and standalone expenses. `/treasury/expenses` shows the annual TTC total of expense reports (standalone lines excluded) and a **Categories** tab at `/treasury/expenses/categories` with HT/TTC totals per category for all expenses of that year.
 
 ### Create and edit
 
@@ -50,7 +52,7 @@ UI buttons (create, edit, delete, validate, pay) render only when `User::getMode
 | `amount` | Required numeric ≥ 0. This is the **incl-VAT** amount used in totals, the PDF, and bank matching |
 | `tax_amount` | Optional numeric **0–100**. It is a **VAT percent**, not a currency amount (label “Tax %”). Empty is stored as **20**. Displayed ex-VAT = `amount / (1 + percent/100)` |
 | `payment_date` | Standalone only. Forced to `null` when the line is on a report |
-| `vendor`, `category`, `payment_method` | Optional, max 255. Vendor and category datalists are distinct values already used by the company |
+| `vendor`, `category`, `payment_method` | Optional, max 255. Vendor datalist is distinct values already used by the company. Category is still stored on `expenses.category`; unique used names are also persisted per company in `expense_categories` and offered in the datalist (new names remain allowed) |
 | `notes` | Validated and fillable, but the form has **no notes input** |
 | Report link | Checkbox `include_in_expense_report` **or** a posted `expense_report_id`. The month comes from `expense_date` via `firstOrCreate` on `(company_id, year, month)`, except a non-recurring post that sends `expense_report_id` (that id is used as-is) |
 
