@@ -79,6 +79,19 @@ class BankController extends Controller
         ]));
     }
 
+    public function makeBillingAccount(BankAccount $account)
+    {
+        $this->authorizeAccount($account);
+
+        $company = Auth::user()->company;
+        $company->billing_bank_account_id = $account->id;
+        $company->save();
+
+        session()->flash('success', __('messages.billing_bank_account_updated'));
+
+        return redirect()->route('treasury.bank.index', ['bank' => $account->bank_id]);
+    }
+
     public function storeBank(Request $request)
     {
         $companyId = Auth::user()->company_id;

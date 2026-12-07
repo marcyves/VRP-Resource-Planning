@@ -188,6 +188,7 @@ return [
     'billing_bank_account_none_option' => '— None —',
     'billing_bank_account_empty' => 'Create a bank and account under the Bank tab first.',
     'billing_bank_account_updated' => 'Billing bank account updated.',
+    'billing_bank_account_make' => 'Make this the billing account',
     'bank_select_prompt' => 'Select a bank to manage accounts and import statements.',
     'bank_account_count' => '{0} No accounts|{1} :count account|[2,*] :count accounts',
     'manage_bank_accounts' => 'Manage bank accounts',

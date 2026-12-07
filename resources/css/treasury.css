@@ -603,10 +603,6 @@ main form.treasury-balance-form--inline .btn {
     margin-left: var(--spacing-1);
 }
 
-.bank-billing-form {
-    max-width: 32rem;
-}
-
 .bank-manage-actions {
     display: flex;
     flex-wrap: wrap;
@@ -632,7 +628,7 @@ main form.treasury-balance-form--inline .btn {
 
 .bank-account-card {
     flex: 0 0 auto;
-    width: 14rem;
+    width: 16.5rem;
     display: grid;
     gap: var(--spacing-2);
     padding: var(--spacing-4);
@@ -640,6 +636,12 @@ main form.treasury-balance-form--inline .btn {
     border-radius: var(--rounded-xl);
     background: var(--surface-container-lowest);
     box-shadow: var(--shadow-sm);
+}
+
+.bank-account-card--billing {
+    border-color: var(--brand-primary);
+    box-shadow: var(--shadow-md);
+    background: var(--surface-container-low);
 }
 
 .bank-account-card__head {
@@ -710,6 +712,38 @@ main form.treasury-balance-form--inline .btn {
     font-size: 0.75rem;
     line-height: 1.35;
     word-break: break-word;
+}
+
+.bank-account-card__billing-state {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    margin: 0;
+}
+
+.bank-account-card__billing-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.bank-account-card__billing-icon .rune-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.bank-account-card__billing-form {
+    margin: 0;
+}
+
+.bank-account-card__billing-btn {
+    width: 100%;
+    white-space: normal;
+    text-align: left;
+    height: auto;
+    min-height: 2.25rem;
+    line-height: 1.3;
 }
 
 .bank-account-card__edit {

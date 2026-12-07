@@ -257,6 +257,7 @@ return [
     'billing_bank_account_none_option' => '— Aucun —',
     'billing_bank_account_empty' => 'Créez d’abord une banque et un compte dans l’onglet Banque.',
     'billing_bank_account_updated' => 'Compte de facturation mis à jour.',
+    'billing_bank_account_make' => 'Faire de ce compte un compte de facturation',
     'bank_select_prompt' => 'Sélectionnez une banque pour gérer les comptes et importer des relevés.',
     'bank_account_count' => '{0} Aucun compte|{1} :count compte|[2,*] :count comptes',
     'manage_bank_accounts' => 'Gérer les comptes bancaires',
