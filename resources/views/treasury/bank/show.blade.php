@@ -11,11 +11,8 @@
             return __('messages.bank_match_expense', ['label' => $item->label, 'amount' => number_format((float) $item->amount, 2, ',', ' ')]);
         }
         if ($item instanceof \App\Models\ExpenseReport) {
-            $item->loadMissing('expenses');
-
             return __('messages.bank_match_expense_report', [
-                'period' => sprintf('%02d/%d', $item->month, $item->year),
-                'amount' => number_format((float) $item->expenses->sum('amount'), 2, ',', ' '),
+                'period' => $item->periodLabel(),
             ]);
         }
 
@@ -217,7 +214,7 @@
                                                     <optgroup label="{{ __('messages.expense_reports') }}">
                                                         @foreach ($candidates['expense_reports'] as $report)
                                                             <option value="expense_report:{{ $report->id }}">
-                                                                @monthName($report->month) {{ $report->year }} — @money($report->expenses_sum_amount ?? 0)
+                                                                {{ __('messages.bank_match_expense_report', ['period' => $report->periodLabel()]) }}
                                                             </option>
                                                         @endforeach
                                                     </optgroup>

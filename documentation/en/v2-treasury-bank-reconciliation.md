@@ -125,8 +125,8 @@ The parser stores a `BankStatementImport` and one `BankStatementLine` per operat
 |-----------|--------------|-------|
 | Credit | One invoice | Invoice must belong to the same company, not already have a bank reconciliation, and match the bank credit using `Invoice::amountTtc()` |
 | Credit | Invoice group | At least two invoices, same school, total TTC within EUR 0.02 of the bank line |
-| Debit | Expense | Expense must belong to the same company and not already have a bank reconciliation |
-| Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid` |
+| Debit | Standalone expense | Expense must belong to the same company, have `expense_report_id` null, and not already have a bank reconciliation. Lines on a note de frais are omitted: they were paid on the personal account |
+| Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid`. The match target is the **reimbursement** of the note. The UI shows only the report mention and its month, never the individual expenses |
 
 Auto-suggestions prefer amount matches within **EUR 0.02** and dates within **45 days**. For invoice credits, the compared amount is TTC, even when a legacy row needs HT/TTC normalization. If no strict suggestion exists, the screen can still show unmatched records, so operators should verify amount, date, and label before confirming a match.
 
@@ -175,6 +175,7 @@ Statement-line deduplication uses account, operation date, label, debit, and cre
 | Line remains unreconciled | Sum of matched amounts differs from the absolute bank amount by more than EUR 0.02 |
 | Invoice absent from suggestions | It may already have a bank reconciliation or belong to another company |
 | Expense report absent from suggestions | Suggestions only include reports that are `validated` or `paid` and not already reconciled |
+| Individual expenses of a note appear as match candidates | They should not. Debit matching lists standalone expenses (`expense_report_id` null) and the report reimbursement (mention + month), not the lines paid on the personal account |
 | New expense landed on a validated note | `store` uses `firstOrCreate` for that month and does not require `draft`. Edit and delete of its lines then return **403** |
 | Unchecking “include in report” kept the line on the note | Edit posts a hidden `expense_report_id`; a filled id still attaches the line |
 | “Submitted” total looks like a fourth status | That row is `status = draft` |
