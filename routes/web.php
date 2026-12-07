@@ -196,6 +196,7 @@ Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(functi
     Route::put('/treasury/bank/accounts/{account}', [BankController::class, 'updateAccount'])->name('treasury.bank.accounts.update');
     Route::delete('/treasury/bank/accounts/{account}', [BankController::class, 'destroyAccount'])->name('treasury.bank.accounts.destroy');
     Route::put('/treasury/bank/billing-account', [BankController::class, 'updateBillingAccount'])->name('treasury.bank.billing-account.update');
+    Route::post('/treasury/bank/accounts/{account}/make-billing', [BankController::class, 'makeBillingAccount'])->name('treasury.bank.accounts.make-billing');
     Route::post('/treasury/bank/import', [BankController::class, 'storeImport'])->name('treasury.bank.import');
     Route::get('/treasury/bank/imports/{import}', [BankController::class, 'show'])->name('treasury.bank.imports.show');
     Route::delete('/treasury/bank/imports/{import}', [BankController::class, 'destroyImport'])->name('treasury.bank.imports.destroy');

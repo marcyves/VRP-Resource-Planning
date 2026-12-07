@@ -119,8 +119,9 @@
                     @foreach ($selectedBank->accounts as $account)
                         @php
                             $accountName = $account->label;
+                            $isBillingAccount = $company->billing_bank_account_id === $account->id;
                         @endphp
-                        <article class="bank-account-card">
+                        <article @class(['bank-account-card', 'bank-account-card--billing' => $isBillingAccount])>
                             <div class="bank-account-card__head">
                                 <div class="bank-account-card__titles">
                                     <span class="bank-account-card__name">{{ $accountName ?: $account->account_number }}</span>
@@ -136,9 +137,6 @@
                                     </form>
                                 @endif
                             </div>
-                            @if ($company->billing_bank_account_id === $account->id)
-                                <span class="bank-card__badge">{{ __('messages.billing_bank_account') }}</span>
-                            @endif
                             <p class="bank-account-card__opening">
                                 <span class="bank-account-card__opening-label">{{ __('messages.opening_balance') }}</span>
                                 @if ($account->opening_date)
@@ -149,6 +147,25 @@
                             </p>
                             @if ($account->hasBillingDetails())
                                 <span class="bank-account-card__meta">{{ $account->iban }}</span>
+                            @endif
+                            @if ($isBillingAccount)
+                                <p class="bank-account-card__billing-state">
+                                    <span class="bank-account-card__billing-icon" aria-hidden="true">
+                                        <x-rune-icon name="receipt" :size="18" />
+                                    </span>
+                                    <span class="bank-card__badge">{{ __('messages.billing_bank_account') }}</span>
+                                </p>
+                                <p class="bank-account-card__billing-hint">{{ __('messages.billing_bank_account_current') }}</p>
+                            @elseif (Auth::user()->getMode() == 'Edit')
+                                <form action="{{ route('treasury.bank.accounts.make-billing', $account) }}" method="post" class="bank-account-card__billing-form">
+                                    @csrf
+                                    <button type="submit" class="btn btn-secondary btn--compact bank-account-card__billing-btn">
+                                        <span class="bank-account-card__billing-icon" aria-hidden="true">
+                                            <x-rune-icon name="receipt" :size="18" />
+                                        </span>
+                                        {{ __('messages.billing_bank_account_make') }}
+                                    </button>
+                                </form>
                             @endif
                             @if (Auth::user()->getMode() == 'Edit')
                                 <details class="bank-account-edit bank-account-card__edit">
@@ -219,46 +236,6 @@
         </section>
 
         @if (Auth::user()->getMode() == 'Edit')
-            <section class="school-panel" x-data="{ open: true }">
-                <div class="school-panel__box">
-                    <header class="school-panel__header">
-                        <h3 class="school-panel__title">{{ __('messages.billing_bank_account') }}</h3>
-                        <x-panel-toggle controls="bank-billing-panel" />
-                    </header>
-                    <div id="bank-billing-panel" x-show="open" x-transition>
-                        <p class="form-hint">{{ __('messages.billing_bank_account_help') }}</p>
-                        @if ($selectedBank->accounts->isEmpty())
-                            <p class="treasury-empty"><x-empty-state icon="banknote">{{ __('messages.bank_account_required') }}</x-empty-state></p>
-                        @else
-                            <form action="{{ route('treasury.bank.billing-account.update') }}" method="post" class="nice-form nice-form--embedded bank-billing-form">
-                                @csrf
-                                @method('put')
-                                <input type="hidden" name="bank" value="{{ $selectedBank->id }}" />
-                                <div class="form-group">
-                                    <x-input-label for="billing_bank_account_id">{{ __('messages.bank_select_account') }}</x-input-label>
-                                    <select name="billing_bank_account_id" id="billing_bank_account_id" class="form-input">
-                                        <option value="">{{ __('messages.billing_bank_account_none_option') }}</option>
-                                        @foreach ($selectedBank->accounts as $account)
-                                            <option value="{{ $account->id }}" @selected(old('billing_bank_account_id', $company->billing_bank_account_id) == $account->id)>
-                                                {{ $account->displayName() }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="form-actions">
-                                    <x-button-primary class="btn--compact">{{ __('messages.save') }}</x-button-primary>
-                                </div>
-                            </form>
-                            @if ($company->billingBankAccount && $company->billingBankAccount->bank_id === $selectedBank->id)
-                                <div class="company-billing-preview">
-                                    <x-company-billing-details :account="$company->billingBankAccount" />
-                                </div>
-                            @endif
-                        @endif
-                    </div>
-                </div>
-            </section>
-
             @php
                 $accountFormOpen = (int) old('bank_id') === $selectedBank->id
                     || $errors->has('account_number')
