@@ -4,6 +4,10 @@
             <x-rune-icon name="layers" :size="18" />
         </span>
         <span class="category-catalog__name">{{ $category->name }}</span>
+        @include('treasury.partials.expense-category-totals', [
+            'totals' => $totals,
+            'totalsKey' => 'category:'.$category->name,
+        ])
         @if($editMode)
             <div class="category-catalog__actions">
                 <form action="{{ route('treasury.expenses.categories.move', $category) }}" method="post">

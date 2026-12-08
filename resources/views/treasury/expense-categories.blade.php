@@ -108,9 +108,10 @@
     <section id="expense-category-catalog" class="category-catalog-section">
         <header class="treasury-section-header">
             <h3>{{ __('messages.expense_category_catalog') }}</h3>
+            <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong>
         </header>
 
-        @if($catalogEmpty)
+        @if($catalogEmpty && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)
             <p class="treasury-empty">
                 <x-empty-state icon="layers">{{ __('messages.no_expense_category_catalog') }}</x-empty-state>
             </p>
@@ -124,6 +125,10 @@
                             </span>
                             <span class="category-catalog__name">{{ $folder->name }}</span>
                             <span class="category-catalog__meta">{{ trans_choice('messages.expense_category_folder_count', $folder->categories->count(), ['count' => $folder->categories->count()]) }}</span>
+                            @include('treasury.partials.expense-category-totals', [
+                                'totals' => $folderTotals[$folder->id] ?? null,
+                                'totalsKey' => 'folder:'.$folder->name,
+                            ])
                             @if($editMode)
                                 <div class="category-catalog__actions">
                                     <form action="{{ route('treasury.expenses.category-folders.move', $folder) }}" method="post">
@@ -180,6 +185,7 @@
                                         'canMoveUp' => ! $loop->first,
                                         'canMoveDown' => ! $loop->last,
                                         'editMode' => $editMode,
+                                        'totals' => $totalsByName->get($category->name),
                                     ])
                                 @endforeach
                             </ul>
@@ -187,16 +193,24 @@
                     </li>
                 @endforeach
 
-                @if($unfiledCategories->isNotEmpty() || $folders->isEmpty())
+                @if($showUnfiledGroup)
+                    @php
+                        $unfiledVisibleCount = $unfiledCategories->count() + $orphanTotals->count();
+                    @endphp
                     <li class="category-catalog__group">
                         <div class="category-catalog__row category-catalog__row--folder">
                             <span class="category-catalog__icon" aria-hidden="true">
                                 <x-rune-icon name="inbox" :size="18" />
                             </span>
                             <span class="category-catalog__name">{{ __('messages.expense_category_folder_none') }}</span>
-                            <span class="category-catalog__meta">{{ trans_choice('messages.expense_category_folder_count', $unfiledCategories->count(), ['count' => $unfiledCategories->count()]) }}</span>
+                            <span class="category-catalog__meta">{{ trans_choice('messages.expense_category_folder_count', $unfiledVisibleCount, ['count' => $unfiledVisibleCount]) }}</span>
+                            @include('treasury.partials.expense-category-totals', [
+                                'totals' => $unfiledTotals,
+                                'totalsKey' => 'folder:unfiled',
+                            ])
+                            <div class="category-catalog__actions" aria-hidden="true"></div>
                         </div>
-                        @if($unfiledCategories->isEmpty())
+                        @if($unfiledCategories->isEmpty() && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)
                             <p class="category-catalog__empty">{{ __('messages.expense_category_folder_empty') }}</p>
                         @else
                             <ul class="category-catalog__children">
@@ -206,55 +220,44 @@
                                         'canMoveUp' => ! $loop->first,
                                         'canMoveDown' => ! $loop->last,
                                         'editMode' => $editMode,
+                                        'totals' => $totalsByName->get($category->name),
                                     ])
                                 @endforeach
+                                @foreach($orphanTotals as $orphan)
+                                    <li class="category-catalog__item category-catalog__item--orphan">
+                                        <div class="category-catalog__row">
+                                            <span class="category-catalog__icon" aria-hidden="true">
+                                                <x-rune-icon name="layers" :size="18" />
+                                            </span>
+                                            <span class="category-catalog__name">{{ $orphan['name'] }}</span>
+                                            @include('treasury.partials.expense-category-totals', [
+                                                'totals' => $orphan,
+                                                'totalsKey' => 'category:'.$orphan['name'],
+                                            ])
+                                            <div class="category-catalog__actions" aria-hidden="true"></div>
+                                        </div>
+                                    </li>
+                                @endforeach
+                                @if($uncategorizedTotals['count'] > 0)
+                                    <li class="category-catalog__item category-catalog__item--uncategorized">
+                                        <div class="category-catalog__row">
+                                            <span class="category-catalog__icon" aria-hidden="true">
+                                                <x-rune-icon name="layers" :size="18" />
+                                            </span>
+                                            <span class="category-catalog__name">{{ __('messages.expense_uncategorized') }}</span>
+                                            @include('treasury.partials.expense-category-totals', [
+                                                'totals' => $uncategorizedTotals,
+                                                'totalsKey' => 'category:uncategorized',
+                                            ])
+                                            <div class="category-catalog__actions" aria-hidden="true"></div>
+                                        </div>
+                                    </li>
+                                @endif
                             </ul>
                         @endif
                     </li>
                 @endif
             </ul>
-        @endif
-    </section>
-
-    <section id="expense-categories">
-        <header class="treasury-section-header">
-            <h3>{{ __('messages.expense_category_totals') }}</h3>
-            <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong>
-        </header>
-
-        @if($categoryTotals->isEmpty())
-            <p class="treasury-empty"><x-empty-state icon="layers">{{ __('messages.no_expense_category') }}</x-empty-state></p>
-        @else
-            <div class="data-table">
-            <table>
-                <thead>
-                    <tr>
-                        <th>{{ __('messages.category') }}</th>
-                        <th>{{ __('messages.expense_category_count') }}</th>
-                        <th>{{ __('messages.amount_ht') }}</th>
-                        <th>{{ __('messages.amount_ttc') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($categoryTotals as $row)
-                    <tr>
-                        <td>{{ $row['name'] ?? __('messages.expense_uncategorized') }}</td>
-                        <td>{{ $row['count'] }}</td>
-                        <td class="money">@money($row['amount_ht'])</td>
-                        <td class="money">@money($row['amount_ttc'])</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <th>{{ __('messages.total') }}</th>
-                        <th>{{ $categoryTotals->sum('count') }}</th>
-                        <th class="money">@money($categoryTotalHt)</th>
-                        <th class="money">@money($categoryTotalTtc)</th>
-                    </tr>
-                </tfoot>
-            </table>
-            </div>
         @endif
     </section>
 

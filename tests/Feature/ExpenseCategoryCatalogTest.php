@@ -42,10 +42,92 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertSee(__('messages.expense_category_catalog'), false)
             ->assertSee(__('messages.expense_category_create'), false)
             ->assertSee(__('messages.expense_category_folder_create'), false)
-            ->assertSee(__('messages.expense_category_totals'), false)
+            ->assertSee(__('messages.amount_ht'), false)
+            ->assertSee(__('messages.amount_ttc'), false)
+            ->assertDontSee(__('messages.expense_category_totals'), false)
             ->assertSee('Restaurant', false)
             ->assertSee('data-category-dialog-open="category-add-dialog"', false)
             ->assertSee('var(--rune-duotone-primary, #00236f)', false);
+    }
+
+    public function test_catalog_shows_folder_and_category_totals_instead_of_a_totals_section(): void
+    {
+        $admin = $this->makeAdmin();
+        $travel = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        $food = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Restauration',
+            'sort_order' => 1,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Transport',
+            'sort_order' => 1,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $food->id,
+            'name' => 'Restaurant',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Télécom',
+            'sort_order' => 0,
+        ]);
+
+        $this->makeReportExpense($admin, 1, 18.40, 'Péage');
+        $this->makeReportExpense($admin, 2, 24.00, 'Transport');
+        $this->makeReportExpense($admin, 3, 45.00, 'Restaurant');
+        Expense::create([
+            'company_id' => $admin->company_id,
+            'expense_date' => '2026-04-12',
+            'label' => 'Divers',
+            'amount' => 15,
+            'tax_amount' => 20,
+        ]);
+        Expense::create([
+            'company_id' => $admin->company_id,
+            'expense_date' => '2025-06-01',
+            'label' => 'Ancien péage',
+            'amount' => 500,
+            'tax_amount' => 20,
+            'category' => 'Péage',
+        ]);
+
+        $other = $this->makeAdmin();
+        $this->makeReportExpense($other, 1, 999, 'Péage');
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->assertDontSee(__('messages.expense_category_totals'), false)
+            ->assertDontSee('id="expense-categories"', false)
+            ->getContent();
+
+        $this->assertCatalogTotal($html, 'category:Péage', 15.33, 18.40);
+        $this->assertCatalogTotal($html, 'category:Transport', 20.00, 24.00);
+        $this->assertCatalogTotal($html, 'folder:Déplacements', 35.33, 42.40);
+        $this->assertCatalogTotal($html, 'category:Restaurant', 37.50, 45.00);
+        $this->assertCatalogTotal($html, 'folder:Restauration', 37.50, 45.00);
+        $this->assertCatalogTotal($html, 'category:Télécom', 0.00, 0.00);
+        $this->assertCatalogTotal($html, 'category:uncategorized', 12.50, 15.00);
+        $this->assertCatalogTotal($html, 'folder:unfiled', 12.50, 15.00);
+        $this->assertStringContainsString('102.40€', $html);
+        $this->assertStringNotContainsString('999.00€', $html);
+        $this->assertStringNotContainsString('500.00€', $html);
     }
 
     public function test_creating_a_category_scopes_it_to_the_company_and_feeds_the_datalist(): void
@@ -364,6 +446,13 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->actingAs($other)
             ->delete(route('treasury.expenses.category-folders.destroy', $folder))
             ->assertForbidden();
+    }
+
+    private function assertCatalogTotal(string $html, string $key, float $ht, float $ttc): void
+    {
+        $pattern = '/data-catalog-totals="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote(number_format($ht, 2).'€', '/').'.*?'.preg_quote(number_format($ttc, 2).'€', '/').'/s';
+
+        $this->assertSame(1, preg_match($pattern, $html), "Missing totals for {$key} ({$ht} HT / {$ttc} TTC).");
     }
 
     private function makeAdmin(): User
