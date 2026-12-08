@@ -479,6 +479,7 @@ return [
     'bank_match_invoices_amount_mismatch' => 'The invoice total exceeds the amount still to match.',
     'bank_match_expense' => 'Expense: :label (:amount €)',
     'bank_match_expense_report' => 'Expense report :period',
+    'bank_match_expense_category' => 'Category :name',
     'period' => 'Period',
     'monthly_treasury_histogram' => 'Monthly histogram',
     'bank_balance' => 'Bank balance',

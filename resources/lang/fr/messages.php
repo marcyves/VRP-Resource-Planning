@@ -495,6 +495,7 @@ return [
     'bank_match_invoices_amount_mismatch' => 'Le total des factures dépasse le reste à pointer.',
     'bank_match_expense' => 'Frais : :label (:amount €)',
     'bank_match_expense_report' => 'Note de frais :period',
+    'bank_match_expense_category' => 'Catégorie :name',
     'period' => 'Période',
     'monthly_treasury_histogram' => 'Histogramme mensuel',
     'bank_balance' => 'Solde bancaire',

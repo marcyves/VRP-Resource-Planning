@@ -364,7 +364,7 @@ class BankController extends Controller
                 $invoiceIds = array_filter(explode(',', $parts[1]));
                 $reconciliations = $this->reconciliationService->matchInvoices($line, $invoiceIds, $import->company_id);
                 $this->flashMatchResult($line, $reconciliations->count());
-            } elseif (preg_match('/^(invoice|expense|expense_report):(.+)$/', $validated['match_ref'], $parts)) {
+            } elseif (preg_match('/^(invoice|expense|expense_report|expense_category):(.+)$/', $validated['match_ref'], $parts)) {
                 $this->reconciliationService->match(
                     $line,
                     $parts[1],

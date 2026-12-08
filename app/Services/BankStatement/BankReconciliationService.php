@@ -8,6 +8,7 @@ use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
 use App\Models\Company;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\ExpenseReport;
 use App\Models\Invoice;
 use Carbon\Carbon;
@@ -102,6 +103,7 @@ class BankReconciliationService
                 'invoice_groups' => $this->invoiceGroupCandidates($companyId, $amount, $date, $tolerance, $windowDays, $schoolId),
                 'expenses' => collect(),
                 'expense_reports' => collect(),
+                'expense_categories' => collect(),
             ];
         }
 
@@ -110,6 +112,7 @@ class BankReconciliationService
             'invoice_groups' => collect(),
             'expenses' => $this->expenseCandidates($companyId, $amount, $date, $tolerance, $windowDays),
             'expense_reports' => $this->expenseReportCandidates($companyId, $amount, $date, $tolerance, $windowDays),
+            'expense_categories' => $this->expenseCategoryCandidates($companyId),
         ];
     }
 
@@ -240,12 +243,13 @@ class BankReconciliationService
         });
     }
 
-    private function resolveReconcilable(string $type, string|int $id, int $companyId, BankStatementLine $line): Invoice|Expense|ExpenseReport
+    private function resolveReconcilable(string $type, string|int $id, int $companyId, BankStatementLine $line): Invoice|Expense|ExpenseReport|ExpenseCategory
     {
         return match ($type) {
             'invoice' => $this->findInvoiceCandidate($id, $companyId, $line),
             'expense' => $this->findExpenseCandidate($id, $companyId, $line),
             'expense_report' => $this->findExpenseReportCandidate($id, $companyId, $line),
+            'expense_category' => $this->findExpenseCategoryCandidate($id, $companyId, $line),
             default => throw new RuntimeException(__('messages.bank_match_invalid_type')),
         };
     }
@@ -284,6 +288,28 @@ class BankReconciliationService
             ->firstOrFail();
     }
 
+    private function findExpenseCategoryCandidate(string|int $id, int $companyId, BankStatementLine $line): ExpenseCategory
+    {
+        abort_unless($line->isDebit(), 422);
+
+        $category = ExpenseCategory::where('company_id', $companyId)
+            ->whereKey($id)
+            ->firstOrFail();
+
+        abort_unless($this->categoryIsUsedOnExpenseReports($companyId, $category->name), 422);
+
+        return $category;
+    }
+
+    private function categoryIsUsedOnExpenseReports(int $companyId, string $name): bool
+    {
+        return Expense::where('company_id', $companyId)
+            ->whereNotNull('expense_report_id')
+            ->whereNotNull('category')
+            ->where('category', $name)
+            ->exists();
+    }
+
     private function assertAmountFitsRemaining(float $amount, float $remaining): void
     {
         if ($amount - $remaining > self::AMOUNT_TOLERANCE) {
@@ -318,7 +344,7 @@ class BankReconciliationService
         return $schoolIds->count() === 1 ? (int) $schoolIds->first() : null;
     }
 
-    private function applyReconciliationSideEffects(BankStatementLine $line, Invoice|Expense|ExpenseReport $reconcilable): void
+    private function applyReconciliationSideEffects(BankStatementLine $line, Invoice|Expense|ExpenseReport|ExpenseCategory $reconcilable): void
     {
         $date = $line->operation_date;
 
@@ -337,6 +363,10 @@ class BankReconciliationService
                 $reconcilable->save();
             }
 
+            return;
+        }
+
+        if ($reconcilable instanceof ExpenseCategory) {
             return;
         }
 
@@ -516,8 +546,7 @@ class BankReconciliationService
         $base = ExpenseReport::where('company_id', $companyId)
             ->whereDoesntHave('bankReconciliation')
             ->whereIn('status', ['validated', 'paid'])
-            ->withSum('expenses', 'amount')
-            ->with(['expenses' => fn ($query) => $query->select('id', 'expense_report_id', 'category')]);
+            ->withSum('expenses', 'amount');
 
         $reports = $base->get();
 
@@ -536,5 +565,37 @@ class BankReconciliationService
         return $pool
             ->sortBy(fn (ExpenseReport $report) => abs((float) ($report->expenses_sum_amount ?? 0) - $amount))
             ->values();
+    }
+
+    /**
+     * Categories that appear on note-de-frais lines. Reusable match targets
+     * for bank debits that were never entered in VRP.
+     *
+     * SQL: expense_categories.company_id = ? AND name IN (
+     *   SELECT DISTINCT category FROM expenses
+     *    WHERE company_id = ? AND expense_report_id IS NOT NULL
+     *      AND category IS NOT NULL AND category != ''
+     * )
+     */
+    private function expenseCategoryCandidates(int $companyId): Collection
+    {
+        $names = Expense::query()
+            ->where('company_id', $companyId)
+            ->whereNotNull('expense_report_id')
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+
+        if ($names->isEmpty()) {
+            return collect();
+        }
+
+        return ExpenseCategory::query()
+            ->where('company_id', $companyId)
+            ->whereIn('name', $names)
+            ->orderBy('name')
+            ->get();
     }
 }
