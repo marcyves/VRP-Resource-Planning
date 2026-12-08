@@ -292,22 +292,9 @@ class BankReconciliationService
     {
         abort_unless($line->isDebit(), 422);
 
-        $category = ExpenseCategory::where('company_id', $companyId)
+        return ExpenseCategory::where('company_id', $companyId)
             ->whereKey($id)
             ->firstOrFail();
-
-        abort_unless($this->categoryIsUsedOnExpenseReports($companyId, $category->name), 422);
-
-        return $category;
-    }
-
-    private function categoryIsUsedOnExpenseReports(int $companyId, string $name): bool
-    {
-        return Expense::where('company_id', $companyId)
-            ->whereNotNull('expense_report_id')
-            ->whereNotNull('category')
-            ->where('category', $name)
-            ->exists();
     }
 
     private function assertAmountFitsRemaining(float $amount, float $remaining): void
@@ -568,35 +555,14 @@ class BankReconciliationService
     }
 
     /**
-     * Categories that appear on note-de-frais lines. Reusable match targets
-     * for bank debits that were never entered in VRP.
+     * Full company catalog, including unused, reordered, and foldered names.
+     * Reusable match targets for bank debits that were never entered in VRP.
      *
-     * SQL: expense_categories.company_id = ? AND name IN (
-     *   SELECT DISTINCT category FROM expenses
-     *    WHERE company_id = ? AND expense_report_id IS NOT NULL
-     *      AND category IS NOT NULL AND category != ''
-     * )
+     * SQL: expense_categories.company_id = ?
      * ORDER BY folder sort_order, category sort_order, name
      */
     private function expenseCategoryCandidates(int $companyId): Collection
     {
-        $names = Expense::query()
-            ->where('company_id', $companyId)
-            ->whereNotNull('expense_report_id')
-            ->whereNotNull('category')
-            ->where('category', '!=', '')
-            ->distinct()
-            ->orderBy('category')
-            ->pluck('category');
-
-        if ($names->isEmpty()) {
-            return collect();
-        }
-
-        return ExpenseCategory::query()
-            ->where('expense_categories.company_id', $companyId)
-            ->whereIn('expense_categories.name', $names)
-            ->ordered()
-            ->get();
+        return ExpenseCategory::orderedForCompany($companyId);
     }
 }

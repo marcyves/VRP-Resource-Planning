@@ -52,7 +52,7 @@ UI buttons (create, edit, delete, validate, pay) render only when `User::getMode
 | `amount` | Required numeric ≥ 0. This is the **incl-VAT** amount used in totals, the PDF, and bank matching |
 | `tax_amount` | Optional numeric **0–100**. It is a **VAT percent**, not a currency amount (label “Tax %”). Empty is stored as **20**. Displayed ex-VAT = `amount / (1 + percent/100)` |
 | `payment_date` | Standalone only. Forced to `null` when the line is on a report |
-| `vendor`, `category`, `payment_method` | Optional, max 255. Vendor datalist is distinct values already used by the company. Category is still stored on `expenses.category`; the per-company catalog (`expense_categories`, optional folders, `sort_order`) feeds the datalist and bank matching (new names remain allowed) |
+| `vendor`, `category`, `payment_method` | Optional, max 255. Vendor datalist is distinct values already used by the company. Category is still stored on `expenses.category`; the per-company catalog (`expense_categories`, optional folders, `sort_order`) feeds the datalist and the **full** bank-matching dropdown, including names never used on a note de frais (new names remain allowed) |
 | `notes` | Validated and fillable, but the form has **no notes input** |
 | Report link | Checkbox `include_in_expense_report` **or** a posted `expense_report_id`. The month comes from `expense_date` via `firstOrCreate` on `(company_id, year, month)`, except a non-recurring post that sends `expense_report_id` (that id is used as-is) |
 
@@ -127,6 +127,7 @@ The parser stores a `BankStatementImport` and one `BankStatementLine` per operat
 | Credit | Invoice group | At least two invoices, same school, total TTC within EUR 0.02 of the bank line |
 | Debit | Standalone expense | Expense must belong to the same company, have `expense_report_id` null, and not already have a bank reconciliation. Lines on a note de frais are omitted: they were paid on the personal account |
 | Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid`. The match target is the **reimbursement** of the note. The UI shows only the report mention and its month, never the individual expenses |
+| Debit | Category | The full company `expense_categories` catalog (including new, reordered, and foldered names), not only names already used on a note de frais. Matching has no side effect on the report |
 
 Auto-suggestions prefer amount matches within **EUR 0.02** of the **amount still to match** and dates within **45 days**. For invoice credits, the compared amount is TTC, even when a legacy row needs HT/TTC normalization. If no strict suggestion exists, the screen can still show unmatched invoices whose TTC fits the remainder, so operators should verify amount, date, and label before confirming a match.
 
