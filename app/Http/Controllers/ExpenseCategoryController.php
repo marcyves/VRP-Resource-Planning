@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BankReconciliation;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseCategoryFolder;
-use Carbon\Carbon;
+use App\Services\ExpenseCategoryLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +34,10 @@ class ExpenseCategoryController extends Controller
 
         $catalogEmpty = $folders->isEmpty() && $unfiledCategories->isEmpty();
 
-        $totalsByName = $this->expenseTotalsByCategory($companyId, $year);
+        $ledgerService = app(ExpenseCategoryLedger::class);
+        $ledger = $ledgerService->forYear($companyId, $year);
+        $totalsByName = $ledger['totals'];
+        $movementsByName = $ledger['movements'];
         $catalogNames = $folders
             ->flatMap(fn (ExpenseCategoryFolder $folder) => $folder->categories->pluck('name'))
             ->concat($unfiledCategories->pluck('name'))
@@ -65,6 +67,14 @@ class ExpenseCategoryController extends Controller
 
         $categoryTotalTtc = $totalsByName->sum('amount_ttc');
 
+        $yearNames = collect($catalogNames)
+            ->concat($orphanTotals->pluck('name'))
+            ->when(
+                $uncategorizedTotals['count'] > 0,
+                fn (Collection $names) => $names->push('')
+            );
+        $yearMatrix = $ledgerService->yearMatrix($movementsByName, $yearNames, $year);
+
         return view('treasury.expense-categories', compact(
             'current_year',
             'year',
@@ -72,12 +82,14 @@ class ExpenseCategoryController extends Controller
             'unfiledCategories',
             'catalogEmpty',
             'totalsByName',
+            'movementsByName',
             'folderTotals',
             'unfiledTotals',
             'orphanTotals',
             'uncategorizedTotals',
             'showUnfiledGroup',
             'categoryTotalTtc',
+            'yearMatrix',
         ));
     }
 
@@ -282,128 +294,6 @@ class ExpenseCategoryController extends Controller
         }
 
         return (int) $folderId;
-    }
-
-    /**
-     * @return Collection<string, array{count: int, amount_ht: float, amount_ttc: float}>
-     */
-    private function expenseTotalsByCategory(int $companyId, ?int $year): Collection
-    {
-        $expenses = Expense::where('company_id', $companyId)
-            ->when($year, fn ($query) => $query->whereYear('expense_date', $year))
-            ->get();
-
-        $totals = $expenses
-            ->groupBy(fn (Expense $expense) => filled($expense->category) ? $expense->category : '')
-            ->map(fn ($group) => [
-                'count' => $group->count(),
-                'amount_ht' => $group->sum(fn (Expense $expense) => $expense->amountHt()),
-                'amount_ttc' => $group->sum(fn (Expense $expense) => $expense->amountTtc()),
-            ]);
-
-        $this->addBankCategoryMatchTotals($totals, $expenses, $companyId, $year);
-
-        return $totals;
-    }
-
-    /**
-     * Add TTC from bank lines pointed at a catalog category (never entered in VRP).
-     * Skip a match when an expense of the same category, amount and date window
-     * is already counted, so the same spending is not totaled twice.
-     *
-     * @param  Collection<string, array{count: int, amount_ht: float, amount_ttc: float}>  $totals
-     * @param  Collection<int, Expense>  $expenses
-     */
-    private function addBankCategoryMatchTotals(Collection $totals, Collection $expenses, int $companyId, ?int $year): void
-    {
-        $matches = BankReconciliation::query()
-            ->where('company_id', $companyId)
-            ->where('reconcilable_type', ExpenseCategory::class)
-            ->with(['line', 'reconcilable'])
-            ->whereHas('line', function ($query) use ($year): void {
-                $query->when($year, fn ($lineQuery) => $lineQuery->whereYear('operation_date', $year));
-            })
-            ->get();
-
-        $claimedExpenseIds = [];
-
-        foreach ($matches as $match) {
-            $category = $match->reconcilable;
-            $line = $match->line;
-            if (! $category instanceof ExpenseCategory || ! $line) {
-                continue;
-            }
-
-            $name = $category->name;
-            $ttc = round((float) $match->matched_amount, 2);
-            if ($ttc <= 0 || $name === '') {
-                continue;
-            }
-
-            $twin = $this->matchingExpenseForBankCategory($expenses, $name, $ttc, $line->operation_date, $claimedExpenseIds);
-            if ($twin) {
-                $claimedExpenseIds[$twin->id] = true;
-
-                continue;
-            }
-
-            $current = $this->totalsForName($totals, $name);
-            $totals->put($name, $this->sumTotals([
-                $current,
-                [
-                    'count' => 1,
-                    'amount_ht' => $this->bankMatchAmountHt($ttc),
-                    'amount_ttc' => $ttc,
-                ],
-            ]));
-        }
-    }
-
-    /**
-     * @param  Collection<int, Expense>  $expenses
-     * @param  array<int, true>  $claimedExpenseIds
-     */
-    private function matchingExpenseForBankCategory(
-        Collection $expenses,
-        string $name,
-        float $ttc,
-        mixed $operationDate,
-        array $claimedExpenseIds,
-    ): ?Expense {
-        $opDate = Carbon::parse($operationDate);
-        $from = $opDate->copy()->subDays(45);
-        $to = $opDate->copy()->addDays(45);
-
-        return $expenses->first(function (Expense $expense) use ($name, $ttc, $from, $to, $claimedExpenseIds) {
-            if (isset($claimedExpenseIds[$expense->id])) {
-                return false;
-            }
-
-            if ((filled($expense->category) ? $expense->category : '') !== $name) {
-                return false;
-            }
-
-            if (abs($expense->amountTtc() - $ttc) > 0.02) {
-                return false;
-            }
-
-            foreach ([$expense->expense_date, $expense->payment_date] as $date) {
-                if (! $date) {
-                    continue;
-                }
-
-                if (Carbon::parse($date)->between($from, $to)) {
-                    return true;
-                }
-            }
-
-            return false;
-        });
-    }
-
-    private function bankMatchAmountHt(float $ttc): float
-    {
-        return round($ttc / 1.2, 2);
     }
 
     /**

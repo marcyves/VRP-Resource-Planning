@@ -13,8 +13,35 @@
 
     <x-expense-module-tabs active="categories" />
 
+    <div class="category-page" x-data="{ view: 'catalog' }">
     <section class="page-toolbar">
+        <div class="page-toolbar__period">
         <x-year-filter />
+        <nav class="category-view-toggle" aria-label="{{ __('messages.expense_category_view') }}">
+            <button
+                type="button"
+                class="category-view-toggle__button"
+                data-category-view="catalog"
+                :class="{ 'is-active': view === 'catalog' }"
+                :aria-pressed="(view === 'catalog').toString()"
+                @click="view = 'catalog'"
+            >
+                <x-rune-icon name="layers" :size="16" />
+                {{ __('messages.expense_category_view_list') }}
+            </button>
+            <button
+                type="button"
+                class="category-view-toggle__button"
+                data-category-view="year"
+                :class="{ 'is-active': view === 'year' }"
+                :aria-pressed="(view === 'year').toString()"
+                @click="view = 'year'"
+            >
+                <x-rune-icon name="calendar" :size="16" />
+                {{ __('messages.expense_category_view_year') }}
+            </button>
+        </nav>
+        </div>
         @if($editMode)
             <div class="page-toolbar__actions">
                 <button type="button" class="btn btn-secondary" data-category-dialog-open="folder-add-dialog">
@@ -105,11 +132,11 @@
         @endforeach
     @endif
 
-    <section id="expense-category-catalog" class="category-catalog-section">
-        <header class="treasury-section-header" data-catalog-grand-total>
-            <h3>{{ __('messages.total') }} <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong></h3>
-        </header>
+    <header class="treasury-section-header" data-catalog-grand-total>
+        <h3>{{ __('messages.total') }} <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong></h3>
+    </header>
 
+    <section id="expense-category-catalog" class="category-catalog-section" x-show="view === 'catalog'">
         @if($catalogEmpty && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)
             <p class="treasury-empty">
                 <x-empty-state icon="layers">{{ __('messages.no_expense_category_catalog') }}</x-empty-state>
@@ -223,23 +250,52 @@
                                     ])
                                 @endforeach
                                 @foreach($orphanTotals as $orphan)
-                                    <li class="category-catalog__item category-catalog__item--orphan">
-                                        <div class="category-catalog__row">
+                                    @php $orphanKey = 'category:'.$orphan['name']; @endphp
+                                    <li class="category-catalog__item category-catalog__item--orphan" x-data="{ open: false }">
+                                        <div
+                                            class="category-catalog__row category-catalog__row--clickable"
+                                            role="button"
+                                            tabindex="0"
+                                            data-category-toggle="{{ $orphanKey }}"
+                                            :aria-expanded="open.toString()"
+                                            @click="open = !open"
+                                            @keydown.enter.prevent="open = !open"
+                                            @keydown.space.prevent="open = !open"
+                                        >
+                                            <span class="category-catalog__disclosure" :class="{ 'is-open': open }" aria-hidden="true">
+                                                <x-rune-icon name="arrow-up" :size="14" />
+                                            </span>
                                             <span class="category-catalog__icon" aria-hidden="true">
                                                 <x-rune-icon name="layers" :size="18" />
                                             </span>
                                             <span class="category-catalog__name">{{ $orphan['name'] }}</span>
                                             @include('treasury.partials.expense-category-totals', [
                                                 'totals' => $orphan,
-                                                'totalsKey' => 'category:'.$orphan['name'],
+                                                'totalsKey' => $orphanKey,
                                             ])
                                             <div class="category-catalog__actions" aria-hidden="true"></div>
                                         </div>
+                                        @include('treasury.partials.expense-category-movements', [
+                                            'movementKey' => $orphanKey,
+                                            'movements' => $movementsByName->get($orphan['name'], collect()),
+                                        ])
                                     </li>
                                 @endforeach
                                 @if($uncategorizedTotals['count'] > 0)
-                                    <li class="category-catalog__item category-catalog__item--uncategorized">
-                                        <div class="category-catalog__row">
+                                    <li class="category-catalog__item category-catalog__item--uncategorized" x-data="{ open: false }">
+                                        <div
+                                            class="category-catalog__row category-catalog__row--clickable"
+                                            role="button"
+                                            tabindex="0"
+                                            data-category-toggle="category:uncategorized"
+                                            :aria-expanded="open.toString()"
+                                            @click="open = !open"
+                                            @keydown.enter.prevent="open = !open"
+                                            @keydown.space.prevent="open = !open"
+                                        >
+                                            <span class="category-catalog__disclosure" :class="{ 'is-open': open }" aria-hidden="true">
+                                                <x-rune-icon name="arrow-up" :size="14" />
+                                            </span>
                                             <span class="category-catalog__icon" aria-hidden="true">
                                                 <x-rune-icon name="layers" :size="18" />
                                             </span>
@@ -250,6 +306,10 @@
                                             ])
                                             <div class="category-catalog__actions" aria-hidden="true"></div>
                                         </div>
+                                        @include('treasury.partials.expense-category-movements', [
+                                            'movementKey' => 'category:uncategorized',
+                                            'movements' => $movementsByName->get('', collect()),
+                                        ])
                                     </li>
                                 @endif
                             </ul>
@@ -259,6 +319,8 @@
             </ul>
         @endif
     </section>
+
+    @include('treasury.partials.expense-category-year')
 
     @if($editMode)
         <script>
@@ -283,4 +345,5 @@
             });
         </script>
     @endif
+    </div>
 </x-app-layout>

@@ -44,8 +44,11 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertSee('data-catalog-grand-total', false)
             ->assertSee(__('messages.expense_category_create'), false)
             ->assertSee(__('messages.expense_category_folder_create'), false)
-            ->assertSee(__('messages.amount_ht'), false)
+            ->assertDontSee(__('messages.amount_ht'), false)
             ->assertSee(__('messages.amount_ttc'), false)
+            ->assertSee(__('messages.expense_category_view_list'), false)
+            ->assertSee(__('messages.expense_category_view_year'), false)
+            ->assertSee('data-category-view="year"', false)
             ->assertDontSee(__('messages.expense_category_totals'), false)
             ->assertSee('Restaurant', false)
             ->assertSee('data-category-dialog-open="category-add-dialog"', false)
@@ -119,15 +122,19 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertDontSee('id="expense-categories"', false)
             ->getContent();
 
-        $this->assertCatalogTotal($html, 'category:Péage', 15.33, 18.40);
-        $this->assertCatalogTotal($html, 'category:Transport', 20.00, 24.00);
-        $this->assertCatalogTotal($html, 'folder:Déplacements', 35.33, 42.40);
-        $this->assertCatalogTotal($html, 'category:Restaurant', 37.50, 45.00);
-        $this->assertCatalogTotal($html, 'folder:Restauration', 37.50, 45.00);
-        $this->assertCatalogTotal($html, 'category:Télécom', 0.00, 0.00);
-        $this->assertCatalogTotal($html, 'category:uncategorized', 12.50, 15.00);
-        $this->assertCatalogTotal($html, 'folder:unfiled', 12.50, 15.00);
+        $this->assertCatalogTotal($html, 'category:Péage', 18.40);
+        $this->assertCatalogTotal($html, 'category:Transport', 24.00);
+        $this->assertCatalogTotal($html, 'folder:Déplacements', 42.40);
+        $this->assertCatalogTotal($html, 'category:Restaurant', 45.00);
+        $this->assertCatalogTotal($html, 'folder:Restauration', 45.00);
+        $this->assertCatalogTotal($html, 'category:Télécom', 0.00);
+        $this->assertCatalogTotal($html, 'category:uncategorized', 15.00);
+        $this->assertCatalogTotal($html, 'folder:unfiled', 15.00);
         $this->assertGrandTotal($html, 102.40);
+        $this->assertStringNotContainsString('15.33€', $html);
+        $this->assertStringNotContainsString('35.33€', $html);
+        $this->assertStringNotContainsString('37.50€', $html);
+        $this->assertStringNotContainsString('12.50€', $html);
         $this->assertStringNotContainsString('999.00€', $html);
         $this->assertStringNotContainsString('500.00€', $html);
     }
@@ -160,8 +167,8 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertCatalogTotal($before, 'category:Carburant', 0.00, 0.00);
-        $this->assertCatalogTotal($before, 'folder:Déplacements', 20.00, 24.00);
+        $this->assertCatalogTotal($before, 'category:Carburant', 0.00);
+        $this->assertCatalogTotal($before, 'folder:Déplacements', 24.00);
         $this->assertGrandTotal($before, 24.00);
 
         $import = $this->makeImport($admin);
@@ -180,10 +187,11 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertCatalogTotal($after, 'category:Carburant', 54.00, 64.80);
-        $this->assertCatalogTotal($after, 'category:Transport', 20.00, 24.00);
-        $this->assertCatalogTotal($after, 'folder:Déplacements', 74.00, 88.80);
+        $this->assertCatalogTotal($after, 'category:Carburant', 64.80);
+        $this->assertCatalogTotal($after, 'category:Transport', 24.00);
+        $this->assertCatalogTotal($after, 'folder:Déplacements', 88.80);
         $this->assertGrandTotal($after, 88.80);
+        $this->assertStringNotContainsString('54.00€', $after);
     }
 
     public function test_bank_category_match_does_not_double_count_an_existing_expense(): void
@@ -218,9 +226,10 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertCatalogTotal($html, 'category:Péage', 15.33, 18.40);
-        $this->assertCatalogTotal($html, 'folder:Déplacements', 15.33, 18.40);
+        $this->assertCatalogTotal($html, 'category:Péage', 18.40);
+        $this->assertCatalogTotal($html, 'folder:Déplacements', 18.40);
         $this->assertGrandTotal($html, 18.40);
+        $this->assertStringNotContainsString('15.33€', $html);
     }
 
     public function test_creating_a_category_scopes_it_to_the_company_and_feeds_the_datalist(): void
@@ -541,11 +550,191 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertForbidden();
     }
 
-    private function assertCatalogTotal(string $html, string $key, float $ht, float $ttc): void
+    public function test_clicking_a_category_lists_standalone_report_and_bank_movements(): void
     {
-        $pattern = '/data-catalog-totals="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote(number_format($ht, 2).'€', '/').'.*?'.preg_quote(number_format($ttc, 2).'€', '/').'/s';
+        $admin = $this->makeAdmin();
+        $travel = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        $fuel = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Carburant',
+            'sort_order' => 1,
+        ]);
+        $this->makeReportExpense($admin, 4, 18.40, 'Péage');
+        Expense::create([
+            'company_id' => $admin->company_id,
+            'expense_date' => '2026-05-12',
+            'label' => 'Essence hors note',
+            'amount' => 24.00,
+            'tax_amount' => 20,
+            'category' => 'Carburant',
+        ]);
 
-        $this->assertSame(1, preg_match($pattern, $html), "Missing totals for {$key} ({$ht} HT / {$ttc} TTC).");
+        $import = $this->makeImport($admin);
+        $line = $this->makeDebitLine($import, $admin, 64.80);
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense_category:'.$fuel->id,
+            ])
+            ->assertRedirect();
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->assertSee('data-category-toggle="category:Péage"', false)
+            ->assertSee('data-category-movements="category:Péage"', false)
+            ->getContent();
+
+        $this->assertMovement($html, 'category:Péage', 'expense_report', '2026-04-15', 18.40, 'Note de frais Avril 2026');
+        $this->assertMovement($html, 'category:Carburant', 'standalone', '2026-05-12', 24.00, __('messages.expense_category_movement_standalone'));
+        $this->assertMovement($html, 'category:Carburant', 'bank', '2026-04-15', 64.80, __('messages.expense_category_movement_bank'));
+        $this->assertStringContainsString('Essence hors note', $html);
+        $this->assertStringContainsString('CB DIVERSES', $html);
+    }
+
+    public function test_yearly_matrix_places_movements_in_the_month_they_happened(): void
+    {
+        $admin = $this->makeAdmin();
+        $travel = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        $toll = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        $fuel = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Carburant',
+            'sort_order' => 1,
+        ]);
+        $this->makeReportExpense($admin, 1, 18.40, 'Péage');
+        Expense::create([
+            'company_id' => $admin->company_id,
+            'expense_date' => '2026-04-12',
+            'label' => 'Essence hors note',
+            'amount' => 24.00,
+            'tax_amount' => 20,
+            'category' => 'Carburant',
+        ]);
+
+        $import = $this->makeImport($admin);
+        $juneLine = BankStatementLine::create([
+            'bank_statement_import_id' => $import->id,
+            'bank_account_id' => $import->bank_account_id,
+            'company_id' => $admin->company_id,
+            'operation_date' => '2026-06-08',
+            'label' => 'CB TOTAL',
+            'debit' => 64.80,
+            'credit' => 0,
+            'amount' => -64.80,
+            'line_hash' => hash('sha256', 'total-'.$import->id),
+            'row_index' => 2,
+        ]);
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $juneLine]), [
+                'match_ref' => 'expense_category:'.$fuel->id,
+            ])
+            ->assertRedirect();
+
+        $januaryTwin = BankStatementLine::create([
+            'bank_statement_import_id' => $import->id,
+            'bank_account_id' => $import->bank_account_id,
+            'company_id' => $admin->company_id,
+            'operation_date' => '2026-01-20',
+            'label' => 'CB PEAGE',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'line_hash' => hash('sha256', 'peage-'.$import->id),
+            'row_index' => 3,
+        ]);
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $januaryTwin]), [
+                'match_ref' => 'expense_category:'.$toll->id,
+            ])
+            ->assertRedirect();
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->assertSee('data-category-year-matrix', false)
+            ->assertSee('data-year-month-totals', false)
+            ->getContent();
+
+        $this->assertYearCell($html, 'category:Péage', 1, 18.40);
+        $this->assertYearCell($html, 'category:Péage', 4, 0.00);
+        $this->assertYearCell($html, 'category:Carburant', 4, 24.00);
+        $this->assertYearCell($html, 'category:Carburant', 6, 64.80);
+        $this->assertYearMonthTotal($html, 1, 18.40);
+        $this->assertYearMonthTotal($html, 4, 24.00);
+        $this->assertYearMonthTotal($html, 6, 64.80);
+        $this->assertYearMonthTotal($html, 2, 0.00);
+        $this->assertSame(1, preg_match(
+            '/data-year-grand-total[^>]*>\s*'.preg_quote('107.20€', '/').'/',
+            $html
+        ));
+        $this->assertStringNotContainsString('36.80€', $html);
+    }
+
+    private function assertCatalogTotal(string $html, string $key, float $ttc): void
+    {
+        $pattern = '/data-catalog-totals="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote(__('messages.amount_ttc'), '/').'.*?'.preg_quote(number_format($ttc, 2).'€', '/').'/s';
+
+        $this->assertSame(1, preg_match($pattern, $html), "Missing TTC total for {$key} ({$ttc}).");
+        $this->assertDoesNotMatchRegularExpression(
+            '/data-catalog-totals="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote(__('messages.amount_ht'), '/').'/s',
+            $html,
+            "HT should be hidden for {$key}."
+        );
+    }
+
+    private function assertMovement(string $html, string $key, string $source, string $date, float $ttc, string $sourceLabel): void
+    {
+        $amount = number_format($ttc, 2, '.', '');
+        $pattern = '/data-category-movements="'.preg_quote($key, '/').'"[^>]*>.*?data-source="'.preg_quote($source, '/').'"[^>]*data-date="'.preg_quote($date, '/').'"[^>]*data-amount="'.preg_quote($amount, '/').'"/s';
+
+        $this->assertSame(1, preg_match($pattern, $html), "Missing {$source} movement for {$key} on {$date} ({$ttc}).");
+        $this->assertSame(1, preg_match(
+            '/data-category-movements="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote($sourceLabel, '/').'/s',
+            $html
+        ), "Missing source label {$sourceLabel} for {$key}.");
+    }
+
+    private function assertYearCell(string $html, string $key, int $month, float $ttc): void
+    {
+        $amount = number_format($ttc, 2, '.', '');
+        $pattern = '/data-year-cell="'.preg_quote($key.':'.$month, '/').'"[^>]*data-amount="'.preg_quote($amount, '/').'"/';
+
+        $this->assertSame(1, preg_match($pattern, $html), "Missing year cell {$key} month {$month} = {$ttc}.");
+    }
+
+    private function assertYearMonthTotal(string $html, int $month, float $ttc): void
+    {
+        $amount = number_format($ttc, 2, '.', '');
+        $formatted = preg_quote(number_format($ttc, 2).'€', '/');
+        $pattern = '/data-year-month-total="'.$month.'"[^>]*data-amount="'.preg_quote($amount, '/').'"[^>]*>\s*'.$formatted.'/s';
+
+        $this->assertSame(1, preg_match($pattern, $html), "Missing month total {$month} = {$ttc}.");
     }
 
     private function assertGrandTotal(string $html, float $ttc): void
