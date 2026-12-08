@@ -990,8 +990,8 @@ main form.bank-match-form {
 }
 
 .bank-match-form__select {
-    min-width: 14rem;
-    max-width: 20rem;
+    min-width: 18rem;
+    max-width: 36rem;
 }
 
 @media (max-width: 900px) {

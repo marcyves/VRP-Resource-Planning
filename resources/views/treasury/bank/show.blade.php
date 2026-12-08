@@ -15,6 +15,9 @@
                 'period' => $item->periodLabel(),
             ]);
         }
+        if ($item instanceof \App\Models\ExpenseCategory) {
+            return __('messages.bank_match_expense_category', ['name' => $item->name]);
+        }
 
         return '—';
     };
@@ -42,6 +45,12 @@
         return $reconciliations
             ->map(fn ($r) => $reconcilableLabel($r))
             ->implode(' · ');
+    };
+
+    $categorySuffix = function (?string $summary): string {
+        $summary = trim((string) $summary);
+
+        return $summary !== '' ? ' ('.$summary.')' : '';
     };
 
     $sortLink = function (string $column) use ($import, $sort, $direction, $reconciledFilter) {
@@ -183,7 +192,7 @@
                                         @endif
                                     @endif
                                     @if (! $line->isReconciled())
-                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect()]; @endphp
+                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect()]; @endphp
                                         <form action="{{ route('treasury.bank.imports.match', [$import, $line]) }}" method="post" class="bank-match-form">
                                             @csrf
                                             <select name="match_ref" class="form-input bank-match-form__select" required>
@@ -219,7 +228,7 @@
                                                     <optgroup label="{{ __('messages.standalone_expenses') }}">
                                                         @foreach ($candidates['expenses'] as $expense)
                                                             <option value="expense:{{ $expense->id }}">
-                                                                {{ $expense->label }}@if (filled($expense->category)) ({{ $expense->category }})@endif — @money($expense->amount)
+                                                                {{ $expense->label }}{{ $categorySuffix($expense->category) }} — @money($expense->amount)
                                                             </option>
                                                         @endforeach
                                                     </optgroup>
@@ -229,6 +238,15 @@
                                                         @foreach ($candidates['expense_reports'] as $report)
                                                             <option value="expense_report:{{ $report->id }}">
                                                                 {{ __('messages.bank_match_expense_report', ['period' => $report->periodLabel()]) }} — @money($report->expenses_sum_amount)
+                                                            </option>
+                                                        @endforeach
+                                                    </optgroup>
+                                                @endif
+                                                @if ($line->isDebit() && ($candidates['expense_categories'] ?? collect())->isNotEmpty())
+                                                    <optgroup label="{{ __('messages.expense_categories') }}">
+                                                        @foreach ($candidates['expense_categories'] as $category)
+                                                            <option value="expense_category:{{ $category->id }}">
+                                                                {{ $category->name }}
                                                             </option>
                                                         @endforeach
                                                     </optgroup>

@@ -140,6 +140,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringContainsString('XDM26001', $html);
         $this->assertStringNotContainsString('Taxi aéroport', $html);
         $this->assertStringNotContainsString('expense_report:', $html);
+        $this->assertStringNotContainsString('expense_category:', $html);
 
         $candidates = app(BankReconciliationService::class)
             ->matchCandidates($credit, $context['company']->id);
@@ -147,6 +148,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertTrue($candidates['invoices']->contains('id', $invoice->id));
         $this->assertTrue($candidates['expenses']->isEmpty());
         $this->assertTrue($candidates['expense_reports']->isEmpty());
+        $this->assertTrue($candidates['expense_categories']->isEmpty());
     }
 
     public function test_matching_expense_report_reimbursement_does_not_point_individual_lines(): void
@@ -327,6 +329,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringNotContainsString('Café gare (', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
         $this->assertStringNotContainsString('Confidentiel', $html);
+        $this->assertStringNotContainsString('expense_category:', $html);
     }
 
     public function test_dropdown_shows_each_expense_report_amount_next_to_the_mention(): void
@@ -361,6 +364,138 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringContainsString('Note de frais Mars 2026 — 80.00€', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
         $this->assertStringNotContainsString('Hôtel mission', $html);
+    }
+
+    public function test_dropdown_lists_ndf_categories_as_match_targets_not_on_the_report_option(): void
+    {
+        $context = $this->makeBankContext();
+        $other = $this->makeBankContext('Autre SARL', 'AUT');
+        $report = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50, 'category' => 'Transport'],
+            ['label' => 'Restaurant client', 'amount' => 107.50, 'category' => 'Restaurant'],
+        ]);
+        $this->makeStandaloneExpense($context['company']->id, 'Abonnement logiciel', 54.20, 'Télécom');
+        $this->makeValidatedReport($other['company']->id, [
+            ['label' => 'Confidentiel', 'amount' => 40, 'category' => 'Confidentiel'],
+        ]);
+
+        $transport = ExpenseCategory::where('company_id', $context['company']->id)->where('name', 'Transport')->first();
+        $restaurant = ExpenseCategory::where('company_id', $context['company']->id)->where('name', 'Restaurant')->first();
+        $telecom = ExpenseCategory::where('company_id', $context['company']->id)->where('name', 'Télécom')->first();
+        $foreign = ExpenseCategory::where('company_id', $other['company']->id)->where('name', 'Confidentiel')->first();
+
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-28',
+            'label' => 'VIREMENT REMBOURSEMENT NDF',
+            'debit' => 150,
+            'credit' => 0,
+            'amount' => -150,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString($this->expectedReportDropdownLabel($report, 150), $html);
+        $this->assertStringContainsString('Note de frais Avril 2026 — 150.00€', $html);
+        $this->assertStringNotContainsString('Note de frais Avril 2026 (', $html);
+        $this->assertStringNotContainsString('Péage autoroute', $html);
+        $this->assertStringNotContainsString('Restaurant client', $html);
+
+        $this->assertStringContainsString('expense_category:'.$transport->id, $html);
+        $this->assertStringContainsString('expense_category:'.$restaurant->id, $html);
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$transport->id.'"[^>]*>\s*Transport\s*<\/option>/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$restaurant->id.'"[^>]*>\s*Restaurant\s*<\/option>/',
+            $html
+        );
+        $this->assertStringNotContainsString('Catégorie Transport', $html);
+        $this->assertStringNotContainsString('Catégorie Restaurant', $html);
+        $this->assertStringNotContainsString('expense_category:'.$telecom->id, $html);
+        $this->assertStringNotContainsString('expense_category:'.$foreign->id, $html);
+
+        $candidates = app(BankReconciliationService::class)
+            ->matchCandidates(
+                BankStatementLine::where('bank_statement_import_id', $import->id)->first(),
+                $context['company']->id
+            );
+
+        $this->assertTrue($candidates['expense_categories']->contains('id', $transport->id));
+        $this->assertTrue($candidates['expense_categories']->contains('id', $restaurant->id));
+        $this->assertFalse($candidates['expense_categories']->contains('id', $telecom->id));
+        $this->assertFalse($candidates['expense_categories']->contains('id', $foreign->id));
+    }
+
+    public function test_matching_an_ndf_category_points_the_statement_without_touching_the_report(): void
+    {
+        $context = $this->makeBankContext();
+        $report = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50, 'category' => 'Transport'],
+        ]);
+        $transport = ExpenseCategory::where('company_id', $context['company']->id)->where('name', 'Transport')->first();
+
+        $import = $this->makeImport($context);
+        $line = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE INCONNU',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+        $otherLine = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-16',
+            'label' => 'CB PEAGE 2',
+            'debit' => 12,
+            'credit' => 0,
+            'amount' => -12,
+            'row_index' => 2,
+        ]);
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense_category:'.$transport->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('bank_reconciliations', [
+            'bank_statement_line_id' => $line->id,
+            'company_id' => $context['company']->id,
+            'reconcilable_type' => ExpenseCategory::class,
+            'reconcilable_id' => $transport->id,
+        ]);
+        $this->assertTrue($line->fresh()->isReconciled());
+        $this->assertSame('validated', $report->fresh()->status);
+        $this->assertDatabaseMissing('bank_reconciliations', [
+            'reconcilable_type' => ExpenseReport::class,
+            'reconcilable_id' => $report->id,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('Catégorie Transport', $html);
+        $this->assertStringContainsString('expense_category:'.$transport->id, $html);
+        $this->assertFalse($otherLine->fresh()->isReconciled());
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $otherLine]), [
+                'match_ref' => 'expense_category:'.$transport->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(2, BankReconciliation::query()->where('reconcilable_type', ExpenseCategory::class)->count());
+        $this->assertTrue($otherLine->fresh()->isReconciled());
     }
 
     /**
@@ -445,7 +580,7 @@ class BankExpenseReportMatchingTest extends TestCase
     }
 
     /**
-     * @param  array<int, array{label: string, amount: float}>  $lines
+     * @param  array<int, array{label: string, amount: float, category?: string}>  $lines
      */
     private function makeValidatedReport(int $companyId, array $lines, int $month = 4, int $year = 2026): ExpenseReport
     {
@@ -465,6 +600,9 @@ class BankExpenseReportMatchingTest extends TestCase
                 'label' => $line['label'],
                 'amount' => $line['amount'],
                 'tax_amount' => 20,
+                'category' => isset($line['category'])
+                    ? ExpenseCategory::rememberForCompany($companyId, $line['category'])
+                    : null,
             ]);
         }
 
