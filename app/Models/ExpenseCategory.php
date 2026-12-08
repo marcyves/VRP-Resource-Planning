@@ -60,6 +60,35 @@ class ExpenseCategory extends Model
             ->get();
     }
 
+    /**
+     * Group catalog rows for the bank matching dropdown.
+     * Folder titles become optgroup labels (browser-gray, not selectable).
+     * Unfiled names stay under "Catégories" when nothing is foldered,
+     * or "Sans dossier" when folders are present.
+     *
+     * @param  Collection<int, self>  $categories
+     * @return Collection<int, array{label: string, categories: Collection<int, self>}>
+     */
+    public static function groupedForMatchSelect(Collection $categories): Collection
+    {
+        $hasFolders = $categories->contains(fn (self $category) => $category->folder_id !== null);
+
+        return $categories
+            ->groupBy(fn (self $category) => $category->folder_id ?? 'unfiled')
+            ->map(function (Collection $group) use ($hasFolders) {
+                $folder = $group->first()?->folder;
+
+                return [
+                    'label' => $folder?->name
+                        ?? ($hasFolders
+                            ? __('messages.expense_category_folder_none')
+                            : __('messages.expense_categories')),
+                    'categories' => $group->values(),
+                ];
+            })
+            ->values();
+    }
+
     public static function nextSortOrder(int $companyId, ?int $folderId): int
     {
         return SiblingOrder::next(
