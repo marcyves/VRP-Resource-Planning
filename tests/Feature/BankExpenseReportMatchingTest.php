@@ -10,6 +10,7 @@ use App\Models\BankStatementLine;
 use App\Models\Company;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\ExpenseCategoryFolder;
 use App\Models\ExpenseReport;
 use App\Models\Invoice;
 use App\Models\School;
@@ -329,7 +330,13 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringNotContainsString('Café gare (', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
         $this->assertStringNotContainsString('Confidentiel', $html);
-        $this->assertStringNotContainsString('expense_category:', $html);
+        $telecomCategory = ExpenseCategory::where('company_id', $context['company']->id)->where('name', 'Télécom')->first();
+        $this->assertNotNull($telecomCategory);
+        $this->assertStringContainsString('expense_category:'.$telecomCategory->id, $html);
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$telecomCategory->id.'"[^>]*>\s*Télécom\s*<\/option>/',
+            $html
+        );
     }
 
     public function test_dropdown_shows_each_expense_report_amount_next_to_the_mention(): void
@@ -366,7 +373,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringNotContainsString('Hôtel mission', $html);
     }
 
-    public function test_dropdown_lists_ndf_categories_as_match_targets_not_on_the_report_option(): void
+    public function test_dropdown_lists_full_catalog_as_match_targets_not_on_the_report_option(): void
     {
         $context = $this->makeBankContext();
         $other = $this->makeBankContext('Autre SARL', 'AUT');
@@ -417,7 +424,11 @@ class BankExpenseReportMatchingTest extends TestCase
         );
         $this->assertStringNotContainsString('Catégorie Transport', $html);
         $this->assertStringNotContainsString('Catégorie Restaurant', $html);
-        $this->assertStringNotContainsString('expense_category:'.$telecom->id, $html);
+        $this->assertStringContainsString('expense_category:'.$telecom->id, $html);
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$telecom->id.'"[^>]*>\s*Télécom\s*<\/option>/',
+            $html
+        );
         $this->assertStringNotContainsString('expense_category:'.$foreign->id, $html);
 
         $candidates = app(BankReconciliationService::class)
@@ -428,7 +439,7 @@ class BankExpenseReportMatchingTest extends TestCase
 
         $this->assertTrue($candidates['expense_categories']->contains('id', $transport->id));
         $this->assertTrue($candidates['expense_categories']->contains('id', $restaurant->id));
-        $this->assertFalse($candidates['expense_categories']->contains('id', $telecom->id));
+        $this->assertTrue($candidates['expense_categories']->contains('id', $telecom->id));
         $this->assertFalse($candidates['expense_categories']->contains('id', $foreign->id));
     }
 
@@ -496,6 +507,68 @@ class BankExpenseReportMatchingTest extends TestCase
 
         $this->assertSame(2, BankReconciliation::query()->where('reconcilable_type', ExpenseCategory::class)->count());
         $this->assertTrue($otherLine->fresh()->isReconciled());
+    }
+
+    public function test_matching_an_unused_foldered_catalog_category_points_the_statement(): void
+    {
+        $context = $this->makeBankContext();
+        $folder = ExpenseCategoryFolder::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50, 'category' => 'Transport'],
+        ]);
+        $unused = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'folder_id' => $folder->id,
+            'name' => 'Carburant',
+            'sort_order' => 1,
+        ]);
+        $transport = ExpenseCategory::where('company_id', $context['company']->id)->where('name', 'Transport')->first();
+        $this->assertNotNull($transport);
+        $transport->update(['folder_id' => $folder->id, 'sort_order' => 0]);
+
+        $import = $this->makeImport($context);
+        $line = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB CARBURANT INCONNU',
+            'debit' => 64.80,
+            'credit' => 0,
+            'amount' => -64.80,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('expense_category:'.$unused->id, $html);
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$unused->id.'"[^>]*>\s*Carburant\s*<\/option>/',
+            $html
+        );
+        $this->assertLessThan(
+            strpos($html, 'expense_category:'.$unused->id),
+            strpos($html, 'expense_category:'.$transport->id)
+        );
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense_category:'.$unused->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('bank_reconciliations', [
+            'bank_statement_line_id' => $line->id,
+            'company_id' => $context['company']->id,
+            'reconcilable_type' => ExpenseCategory::class,
+            'reconcilable_id' => $unused->id,
+        ]);
+        $this->assertTrue($line->fresh()->isReconciled());
     }
 
     /**

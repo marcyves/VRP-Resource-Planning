@@ -52,7 +52,7 @@ Les boutons (créer, modifier, supprimer, valider, payer) ne s'affichent qu'en m
 | `amount` | Numérique ≥ 0, obligatoire. C'est le montant **TTC** des totaux, du PDF et du rapprochement |
 | `tax_amount` | Numérique optionnel **0–100**. C'est un **pourcentage de TVA**, pas un montant (libellé « TVA % »). Vide → **20** en base. HT affiché = `amount / (1 + pourcentage/100)` |
 | `payment_date` | Hors note seulement. Forcé à `null` dès que la ligne est sur une note |
-| `vendor`, `category`, `payment_method` | Optionnels, max 255. La liste fournisseur reprend les valeurs déjà saisies. La catégorie reste sur `expenses.category` ; le catalogue par entreprise (`expense_categories`, dossiers optionnels, `sort_order`) alimente la datalist et le rapprochement bancaire (un nouveau nom reste possible) |
+| `vendor`, `category`, `payment_method` | Optionnels, max 255. La liste fournisseur reprend les valeurs déjà saisies. La catégorie reste sur `expenses.category` ; le catalogue par entreprise (`expense_categories`, dossiers optionnels, `sort_order`) alimente la datalist et **la liste complète** du rapprochement bancaire, y compris les noms jamais utilisés sur une note de frais (un nouveau nom reste possible) |
 | `notes` | Validé et fillable, mais le formulaire **n'a pas de champ notes** |
 | Lien note | Case `include_in_expense_report` **ou** `expense_report_id` posté. Le mois vient de `expense_date` via `firstOrCreate` sur `(company_id, year, month)`, sauf un envoi non récurrent qui fournit `expense_report_id` (cet id est utilisé tel quel) |
 
@@ -127,6 +127,7 @@ Le parser crée un `BankStatementImport` et une `BankStatementLine` par opérati
 | Crédit | Groupe de factures | Au moins deux factures, même école, total TTC à 0,02 EUR près de la ligne bancaire |
 | Débit | Dépense hors note | Dépense de la même entreprise, `expense_report_id` null, sans rapprochement bancaire existant. Les lignes d’une note de frais sont omises : elles ont été payées sur le compte personnel |
 | Débit | Note de frais | Les notes suggérées appartiennent à la même entreprise, sans rapprochement existant, avec statut `validated` ou `paid`. On pointe le **remboursement** de la note. L’interface n’affiche que la mention de la note de frais et son mois, jamais le détail des dépenses |
+| Débit | Catégorie | Tout le catalogue `expense_categories` de l’entreprise (y compris les noms nouveaux, réordonnés ou rangés en dossier), pas seulement ceux déjà utilisés sur une note de frais. Le pointage n’a pas d’effet sur la note |
 
 Les suggestions automatiques privilégient les montants à **0,02 EUR** près du **reste à pointer** et les dates dans une fenêtre de **45 jours**. Pour les crédits de facture, le montant comparé est TTC, même lorsqu'une ligne ancienne nécessite une normalisation HT/TTC. Si aucune suggestion stricte n'existe, l'écran peut afficher d'autres factures non rapprochées dont le TTC tient dans le reste : il faut donc vérifier montant, date et libellé avant validation.
 

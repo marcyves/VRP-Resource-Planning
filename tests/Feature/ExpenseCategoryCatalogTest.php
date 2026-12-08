@@ -285,10 +285,14 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $this->assertStringContainsString('expense_category:'.$transport->id, $html);
         $this->assertStringContainsString('expense_category:'.$restaurant->id, $html);
-        $this->assertStringNotContainsString('expense_category:'.$unused->id, $html);
+        $this->assertStringContainsString('expense_category:'.$unused->id, $html);
         $this->assertLessThan(
             strpos($html, 'expense_category:'.$restaurant->id),
             strpos($html, 'expense_category:'.$transport->id)
+        );
+        $this->assertLessThan(
+            strpos($html, 'expense_category:'.$unused->id),
+            strpos($html, 'expense_category:'.$restaurant->id)
         );
 
         $this->actingAs($admin)
@@ -314,7 +318,7 @@ class ExpenseCategoryCatalogTest extends TestCase
             );
 
         $this->assertSame(
-            ['Restaurant', 'Transport'],
+            ['Restaurant', 'Transport', 'Télécom'],
             $candidates['expense_categories']->pluck('name')->all()
         );
 
