@@ -246,7 +246,7 @@
                                                     <optgroup label="{{ __('messages.expense_categories') }}">
                                                         @foreach ($candidates['expense_categories'] as $category)
                                                             <option value="expense_category:{{ $category->id }}">
-                                                                {{ __('messages.bank_match_expense_category', ['name' => $category->name]) }}
+                                                                {{ $category->name }}
                                                             </option>
                                                         @endforeach
                                                     </optgroup>

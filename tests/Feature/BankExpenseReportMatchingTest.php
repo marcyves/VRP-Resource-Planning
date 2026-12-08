@@ -407,12 +407,18 @@ class BankExpenseReportMatchingTest extends TestCase
 
         $this->assertStringContainsString('expense_category:'.$transport->id, $html);
         $this->assertStringContainsString('expense_category:'.$restaurant->id, $html);
-        $this->assertStringContainsString('Catégorie Transport', $html);
-        $this->assertStringContainsString('Catégorie Restaurant', $html);
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$transport->id.'"[^>]*>\s*Transport\s*<\/option>/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/<option value="expense_category:'.$restaurant->id.'"[^>]*>\s*Restaurant\s*<\/option>/',
+            $html
+        );
+        $this->assertStringNotContainsString('Catégorie Transport', $html);
+        $this->assertStringNotContainsString('Catégorie Restaurant', $html);
         $this->assertStringNotContainsString('expense_category:'.$telecom->id, $html);
         $this->assertStringNotContainsString('expense_category:'.$foreign->id, $html);
-        $this->assertStringNotContainsString('Catégorie Télécom', $html);
-        $this->assertStringNotContainsString('Catégorie Confidentiel', $html);
 
         $candidates = app(BankReconciliationService::class)
             ->matchCandidates(
