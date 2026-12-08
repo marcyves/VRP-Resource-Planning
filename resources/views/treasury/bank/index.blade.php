@@ -253,6 +253,53 @@
                                 </form>
                             @endif
                             @if (Auth::user()->getMode() == 'Edit')
+                                @php
+                                    $importOpen = $errors->has('statement_file')
+                                        && (int) old('bank_account_id') === $account->id;
+                                @endphp
+                                <div
+                                    class="bank-account-edit bank-account-card__edit bank-account-card__import"
+                                    x-data="{ open: {{ $importOpen ? 'true' : 'false' }} }"
+                                >
+                                    <button
+                                        type="button"
+                                        class="bank-account-card__import-toggle"
+                                        x-on:click="open = !open"
+                                        x-bind:aria-expanded="open.toString()"
+                                    >
+                                        <span class="bank-account-card__import-icon" aria-hidden="true">
+                                            <x-rune-icon name="import" :size="16" />
+                                        </span>
+                                        {{ __('messages.bank_import_title') }}
+                                    </button>
+                                    <form
+                                        x-show="open"
+                                        x-cloak
+                                        action="{{ route('treasury.bank.import') }}"
+                                        method="post"
+                                        enctype="multipart/form-data"
+                                        class="bank-account-card__import-form nice-form nice-form--embedded"
+                                    >
+                                        @csrf
+                                        <input type="hidden" name="bank_account_id" value="{{ $account->id }}" />
+                                        <p class="form-hint">{{ __('messages.bank_import_help') }}</p>
+                                        <div class="form-group">
+                                            <x-input-label :for="'statement_file_'.$account->id" class="sr-only">{{ __('messages.bank_statement_file') }}</x-input-label>
+                                            <input
+                                                type="file"
+                                                name="statement_file"
+                                                id="statement_file_{{ $account->id }}"
+                                                class="form-input"
+                                                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                                required
+                                            />
+                                            @if ($importOpen)
+                                                <x-input-error :messages="$errors->get('statement_file')" />
+                                            @endif
+                                        </div>
+                                        <x-button-primary type="submit" class="btn--compact">{{ __('messages.bank_import_action') }}</x-button-primary>
+                                    </form>
+                                </div>
                                 <details class="bank-account-edit bank-account-card__edit">
                                     <summary>{{ __('messages.bank_account_edit_opening') }}</summary>
                                     <form action="{{ route('treasury.bank.accounts.update', $account) }}" method="post" class="nice-form nice-form--embedded">
@@ -334,43 +381,6 @@
                 </div>
             @endif
         </section>
-
-        @if (Auth::user()->getMode() == 'Edit')
-            <section class="school-panel" x-data="{ open: true }">
-                <div class="school-panel__box">
-                    <header class="school-panel__header">
-                        <h3 class="school-panel__title">{{ __('messages.bank_import_title') }}</h3>
-                        <x-panel-toggle controls="bank-import-panel" />
-                    </header>
-                    <div id="bank-import-panel" x-show="open" x-transition>
-                        <p class="form-hint">{{ __('messages.bank_import_help') }}</p>
-                        @if ($selectedBank->accounts->isNotEmpty())
-                            <form action="{{ route('treasury.bank.import') }}" method="post" enctype="multipart/form-data" class="bank-import-form nice-form nice-form--embedded">
-                                @csrf
-                                <div class="form-group">
-                                    <x-input-label for="bank_account_id">{{ __('messages.bank_select_account') }}</x-input-label>
-                                    <select name="bank_account_id" id="bank_account_id" class="form-input" required>
-                                        @foreach ($selectedBank->accounts as $account)
-                                            <option value="{{ $account->id }}">{{ $account->displayName() }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <x-input-label for="statement_file">{{ __('messages.bank_statement_file') }}</x-input-label>
-                                    <input type="file" name="statement_file" id="statement_file" class="form-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
-                                    <x-input-error :messages="$errors->get('statement_file')" />
-                                </div>
-                                <div class="form-actions">
-                                    <x-button-primary>{{ __('messages.bank_import_action') }}</x-button-primary>
-                                </div>
-                            </form>
-                        @else
-                            <p class="treasury-empty"><x-empty-state icon="banknote">{{ __('messages.bank_account_required') }}</x-empty-state></p>
-                        @endif
-                    </div>
-                </div>
-            </section>
-        @endif
     @elseif ($banks->isNotEmpty())
         <p class="treasury-empty"><x-empty-state icon="banknote">{{ __('messages.bank_select_prompt') }}</x-empty-state></p>
     @endif

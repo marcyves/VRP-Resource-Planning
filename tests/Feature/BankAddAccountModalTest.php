@@ -33,6 +33,7 @@ class BankAddAccountModalTest extends TestCase
             ->assertSee(route('treasury.bank.accounts.store'), false)
             ->assertDontSee('id="bank-account-panel"', false)
             ->assertDontSee('id="bank-billing-panel"', false)
+            ->assertDontSee('id="bank-import-panel"', false)
             ->getContent();
 
         $this->assertStringContainsString('id="bank-account-add-dialog"', $html);
