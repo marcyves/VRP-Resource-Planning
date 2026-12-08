@@ -474,6 +474,23 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertStringContainsString('expense_category:'.$transport->id, $html);
         $this->assertStringContainsString('expense_category:'.$restaurant->id, $html);
         $this->assertStringContainsString('expense_category:'.$unused->id, $html);
+        $this->assertStringContainsString('<optgroup label="Déplacements">', $html);
+        $this->assertStringContainsString('<optgroup label="Restauration">', $html);
+        $this->assertStringContainsString('<optgroup label="Sans dossier">', $html);
+        $this->assertStringNotContainsString('<optgroup label="Catégories">', $html);
+        $this->assertStringNotContainsString('Catégorie Transport', $html);
+        $this->assertMatchesRegularExpression(
+            '/<optgroup label="Déplacements">.*?expense_category:'.$transport->id.'.*?<\/optgroup>/s',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/<optgroup label="Restauration">.*?expense_category:'.$restaurant->id.'.*?<\/optgroup>/s',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/<optgroup label="Sans dossier">.*?expense_category:'.$unused->id.'.*?<\/optgroup>/s',
+            $html
+        );
         $this->assertLessThan(
             strpos($html, 'expense_category:'.$restaurant->id),
             strpos($html, 'expense_category:'.$transport->id)
@@ -481,6 +498,14 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertLessThan(
             strpos($html, 'expense_category:'.$unused->id),
             strpos($html, 'expense_category:'.$restaurant->id)
+        );
+        $this->assertLessThan(
+            strpos($html, '<optgroup label="Restauration">'),
+            strpos($html, '<optgroup label="Déplacements">')
+        );
+        $this->assertLessThan(
+            strpos($html, '<optgroup label="Sans dossier">'),
+            strpos($html, '<optgroup label="Restauration">')
         );
 
         $this->actingAs($admin)
@@ -498,6 +523,10 @@ class ExpenseCategoryCatalogTest extends TestCase
             strpos($htmlAfter, 'expense_category:'.$transport->id),
             strpos($htmlAfter, 'expense_category:'.$restaurant->id)
         );
+        $this->assertLessThan(
+            strpos($htmlAfter, '<optgroup label="Déplacements">'),
+            strpos($htmlAfter, '<optgroup label="Restauration">')
+        );
 
         $candidates = app(BankReconciliationService::class)
             ->matchCandidates(
@@ -508,6 +537,10 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertSame(
             ['Restaurant', 'Transport', 'Télécom'],
             $candidates['expense_categories']->pluck('name')->all()
+        );
+        $this->assertSame(
+            ['Restauration', 'Déplacements', 'Sans dossier'],
+            $candidates['expense_category_groups']->pluck('label')->all()
         );
 
         $createHtml = $this->actingAs($admin)

@@ -90,13 +90,6 @@
         </p>
         <p class="bank-reconciliation-meta__actions">
             <a class="btn btn-secondary btn--compact" href="{{ route('treasury.bank.index', array_filter(['bank' => $import->bankAccount?->bank_id])) }}">{{ __('messages.back_to_imports') }}</a>
-            @if (Auth::user()->getMode() == 'Edit')
-                <form action="{{ route('treasury.bank.imports.destroy', $import) }}" method="post" onsubmit="return confirm(@js(__('messages.bank_import_delete_confirm')));">
-                    @csrf
-                    @method('delete')
-                    <x-button-secondary type="submit" class="btn--compact">{{ __('messages.bank_import_delete') }}</x-button-secondary>
-                </form>
-            @endif
         </p>
     </section>
 
@@ -192,7 +185,7 @@
                                         @endif
                                     @endif
                                     @if (! $line->isReconciled())
-                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect()]; @endphp
+                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect(), 'expense_category_groups' => collect()]; @endphp
                                         <form action="{{ route('treasury.bank.imports.match', [$import, $line]) }}" method="post" class="bank-match-form">
                                             @csrf
                                             <select name="match_ref" class="form-input bank-match-form__select" required>
@@ -242,14 +235,16 @@
                                                         @endforeach
                                                     </optgroup>
                                                 @endif
-                                                @if (($candidates['expense_categories'] ?? collect())->isNotEmpty())
-                                                    <optgroup label="{{ $line->isCredit() ? __('messages.expense_category_match_credit') : __('messages.expense_category_match_debit') }}">
-                                                        @foreach ($candidates['expense_categories'] as $category)
-                                                            <option value="expense_category:{{ $category->id }}">
-                                                                {{ $category->name }}
-                                                            </option>
-                                                        @endforeach
-                                                    </optgroup>
+                                                @if ($line->isDebit() && ($candidates['expense_category_groups'] ?? collect())->isNotEmpty())
+                                                    @foreach ($candidates['expense_category_groups'] as $group)
+                                                        <optgroup label="{{ $group['label'] }}">
+                                                            @foreach ($group['categories'] as $category)
+                                                                <option value="expense_category:{{ $category->id }}">
+                                                                    {{ $category->name }}
+                                                                </option>
+                                                            @endforeach
+                                                        </optgroup>
+                                                    @endforeach
                                                 @endif
                                             </select>
                                             <x-button-primary type="submit" class="btn--compact">{{ __('messages.match') }}</x-button-primary>
