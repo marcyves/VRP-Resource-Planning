@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BankReconciliation;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\Invoice;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -36,19 +37,21 @@ class ExpenseCategoryLedger
     /**
      * @param  Collection<string, Collection<int, array<string, mixed>>>  $movementsByName
      * @param  iterable<int, string|null>  $names
+     * @param  Collection<string, mixed>|array<string, mixed>  $kindByName
      * @return array{
      *     months: list<array{number: int, label: string}>,
-     *     rows: list<array{key: string, name: string, label: string, months: array<int, float>, total: float}>,
+     *     rows: list<array{key: string, name: string, label: string, is_credit: bool, months: array<int, float>, total: float}>,
      *     month_totals: array<int, float>,
      *     grand_total: float
      * }
      */
-    public function yearMatrix(Collection $movementsByName, iterable $names, ?int $year): array
+    public function yearMatrix(Collection $movementsByName, iterable $names, ?int $year, Collection|array $kindByName = []): array
     {
         $locale = app()->getLocale();
         $labelYear = $year ?? (int) now()->format('Y');
         $months = [];
         $monthTotals = [];
+        $kinds = $kindByName instanceof Collection ? $kindByName : collect($kindByName);
 
         foreach (range(1, 12) as $number) {
             $months[] = [
@@ -86,6 +89,7 @@ class ExpenseCategoryLedger
                 'key' => $name === '' ? 'category:uncategorized' : 'category:'.$name,
                 'name' => $name,
                 'label' => $name === '' ? __('messages.expense_uncategorized') : $name,
+                'is_credit' => (bool) $kinds->get($name, false),
                 'months' => $rowMonths,
                 'total' => $total,
             ];
@@ -96,6 +100,35 @@ class ExpenseCategoryLedger
             'rows' => $rows,
             'month_totals' => $monthTotals,
             'grand_total' => round(array_sum($monthTotals), 2),
+        ];
+    }
+
+    /**
+     * @return array{key: string, label: string, months: array<int, float>, total: float}
+     */
+    public function invoiceYearRow(int $companyId, ?int $year): array
+    {
+        $rowMonths = array_fill(1, 12, 0.0);
+
+        $invoices = Invoice::query()
+            ->where('company_id', $companyId)
+            ->whereNotNull('bill_date')
+            ->when($year, fn ($query) => $query->whereYear('bill_date', $year))
+            ->get();
+
+        foreach ($invoices as $invoice) {
+            $month = (int) Carbon::parse($invoice->bill_date)->month;
+            if ($month < 1 || $month > 12) {
+                continue;
+            }
+            $rowMonths[$month] = round($rowMonths[$month] + $invoice->amountTtc(), 2);
+        }
+
+        return [
+            'key' => 'invoices',
+            'label' => __('messages.invoices'),
+            'months' => $rowMonths,
+            'total' => round(array_sum($rowMonths), 2),
         ];
     }
 

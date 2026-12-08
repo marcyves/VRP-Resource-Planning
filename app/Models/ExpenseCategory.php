@@ -157,11 +157,24 @@ class ExpenseCategory extends Model
         return $trimmed;
     }
 
+    /**
+     * @param  Collection<int, self>  $categories
+     * @return array{debit: Collection<int, self>, credit: Collection<int, self>}
+     */
+    public static function partitionByKind(Collection $categories): array
+    {
+        return [
+            'debit' => $categories->filter(fn (self $category) => $category->isDebit())->values(),
+            'credit' => $categories->filter(fn (self $category) => $category->isCredit())->values(),
+        ];
+    }
+
     private function siblingQuery(): Builder
     {
         return static::query()
             ->where('company_id', $this->company_id)
             ->where('folder_id', $this->folder_id)
+            ->where('is_credit', $this->isCredit())
             ->orderBy('sort_order')
             ->orderBy('name');
     }

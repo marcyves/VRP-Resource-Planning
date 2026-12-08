@@ -1,5 +1,5 @@
 <dialog id="category-edit-dialog-{{ $category->id }}" class="category-dialog" @if($open) open @endif>
-    <form action="{{ route('treasury.expenses.categories.update', $category) }}" method="post" class="profile-modal-form nice-form">
+    <form action="{{ route('treasury.categories.update', $category) }}" method="post" class="profile-modal-form nice-form">
         @csrf
         @method('put')
         <input type="hidden" name="category_edit_id" value="{{ $category->id }}" />

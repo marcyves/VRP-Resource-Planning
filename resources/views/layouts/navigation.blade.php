@@ -62,7 +62,14 @@
                 $onBilling = request()->routeIs('billing.prepare', 'billing.prepare.*', 'school.billing.*')
                     || (request()->routeIs('school.show') && request('panel') === 'billing')
                     || request('focus') === 'billing';
-                $onInvoices = request()->routeIs('treasury.invoices.*', 'invoice.*', 'treasury.index');
+                $onInvoices = request()->routeIs(
+                    'treasury.invoices.*',
+                    'invoice.*',
+                    'treasury.index',
+                    'treasury.categories',
+                    'treasury.categories.*',
+                    'treasury.category-folders.*'
+                );
                 $onExpenses = request()->routeIs('treasury.expenses.*', 'treasury.reports.*');
                 $onSchools = ! $onBilling && request()->routeIs(
                     'home',
