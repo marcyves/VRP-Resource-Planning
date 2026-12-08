@@ -39,7 +39,9 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->withSession(['current_year' => 2026])
             ->get(route('treasury.expenses.categories'))
             ->assertOk()
-            ->assertSee(__('messages.expense_category_catalog'), false)
+            ->assertSee(__('messages.total'), false)
+            ->assertDontSee(__('messages.expense_category_catalog'), false)
+            ->assertSee('data-catalog-grand-total', false)
             ->assertSee(__('messages.expense_category_create'), false)
             ->assertSee(__('messages.expense_category_folder_create'), false)
             ->assertSee(__('messages.amount_ht'), false)
@@ -125,9 +127,100 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertCatalogTotal($html, 'category:Télécom', 0.00, 0.00);
         $this->assertCatalogTotal($html, 'category:uncategorized', 12.50, 15.00);
         $this->assertCatalogTotal($html, 'folder:unfiled', 12.50, 15.00);
-        $this->assertStringContainsString('102.40€', $html);
+        $this->assertGrandTotal($html, 102.40);
         $this->assertStringNotContainsString('999.00€', $html);
         $this->assertStringNotContainsString('500.00€', $html);
+    }
+
+    public function test_bank_category_match_increases_category_and_folder_totals(): void
+    {
+        $admin = $this->makeAdmin();
+        $travel = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Transport',
+            'sort_order' => 0,
+        ]);
+        $fuel = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Carburant',
+            'sort_order' => 1,
+        ]);
+        $this->makeReportExpense($admin, 4, 24.00, 'Transport');
+
+        $before = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertCatalogTotal($before, 'category:Carburant', 0.00, 0.00);
+        $this->assertCatalogTotal($before, 'folder:Déplacements', 20.00, 24.00);
+        $this->assertGrandTotal($before, 24.00);
+
+        $import = $this->makeImport($admin);
+        $line = $this->makeDebitLine($import, $admin, 64.80);
+
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense_category:'.$fuel->id,
+            ])
+            ->assertRedirect();
+
+        $after = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertCatalogTotal($after, 'category:Carburant', 54.00, 64.80);
+        $this->assertCatalogTotal($after, 'category:Transport', 20.00, 24.00);
+        $this->assertCatalogTotal($after, 'folder:Déplacements', 74.00, 88.80);
+        $this->assertGrandTotal($after, 88.80);
+    }
+
+    public function test_bank_category_match_does_not_double_count_an_existing_expense(): void
+    {
+        $admin = $this->makeAdmin();
+        $travel = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        $toll = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        $this->makeReportExpense($admin, 4, 18.40, 'Péage');
+
+        $import = $this->makeImport($admin);
+        $line = $this->makeDebitLine($import, $admin, 18.40);
+
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                'match_ref' => 'expense_category:'.$toll->id,
+            ])
+            ->assertRedirect();
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertCatalogTotal($html, 'category:Péage', 15.33, 18.40);
+        $this->assertCatalogTotal($html, 'folder:Déplacements', 15.33, 18.40);
+        $this->assertGrandTotal($html, 18.40);
     }
 
     public function test_creating_a_category_scopes_it_to_the_company_and_feeds_the_datalist(): void
@@ -455,6 +548,16 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertSame(1, preg_match($pattern, $html), "Missing totals for {$key} ({$ht} HT / {$ttc} TTC).");
     }
 
+    private function assertGrandTotal(string $html, float $ttc): void
+    {
+        $amount = preg_quote(number_format($ttc, 2).'€', '/');
+        $label = preg_quote(__('messages.total'), '/');
+        $pattern = '/data-catalog-grand-total[^>]*>\s*<h3>\s*'.$label.'\s*<strong[^>]*>'.$amount.'<\/strong>/s';
+
+        $this->assertSame(1, preg_match($pattern, $html), "Missing header Total {$ttc}.");
+        $this->assertStringNotContainsString(__('messages.expense_category_catalog'), $html);
+    }
+
     private function makeAdmin(): User
     {
         $company = Company::factory()->create();
@@ -528,7 +631,7 @@ class ExpenseCategoryCatalogTest extends TestCase
         ]);
     }
 
-    private function makeDebitLine(BankStatementImport $import, User $admin): BankStatementLine
+    private function makeDebitLine(BankStatementImport $import, User $admin, float $amount = 150): BankStatementLine
     {
         $line = BankStatementLine::create([
             'bank_statement_import_id' => $import->id,
@@ -536,10 +639,10 @@ class ExpenseCategoryCatalogTest extends TestCase
             'company_id' => $admin->company_id,
             'operation_date' => '2026-04-15',
             'label' => 'CB DIVERSES',
-            'debit' => 150,
+            'debit' => $amount,
             'credit' => 0,
-            'amount' => -150,
-            'line_hash' => hash('sha256', 'cb-'.$import->id),
+            'amount' => -1 * $amount,
+            'line_hash' => hash('sha256', 'cb-'.$import->id.'-'.$amount),
             'row_index' => 1,
         ]);
         $import->increment('lines_count');

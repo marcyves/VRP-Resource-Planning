@@ -106,9 +106,8 @@
     @endif
 
     <section id="expense-category-catalog" class="category-catalog-section">
-        <header class="treasury-section-header">
-            <h3>{{ __('messages.expense_category_catalog') }}</h3>
-            <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong>
+        <header class="treasury-section-header" data-catalog-grand-total>
+            <h3>{{ __('messages.total') }} <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong></h3>
         </header>
 
         @if($catalogEmpty && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)
