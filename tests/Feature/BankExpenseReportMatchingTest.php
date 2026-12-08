@@ -623,6 +623,34 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringContainsString('value="'.$second->id.'"', $html);
         $this->assertStringContainsString('expense_category:'.$transport->id, $html);
         $this->assertStringContainsString(route('treasury.bank.imports.match-bulk', $import, false), $html);
+        $this->assertStringContainsString('bank-line__match-select', $html);
+        $this->assertStringContainsString('data-line-id="'.$first->id.'"', $html);
+        $this->assertStringContainsString('box.checked = true', $html);
+    }
+
+    public function test_choosing_a_match_checks_the_row_in_the_page_script(): void
+    {
+        $context = $this->makeBankContext();
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/bank-line__match-select[\s\S]*addEventListener\([\'"]change[\'"][\s\S]*box\.checked = true/s',
+            $html
+        );
+        $this->assertStringContainsString('if (!select.value)', $html);
     }
 
     public function test_bulk_match_points_selected_lines_with_the_same_category(): void

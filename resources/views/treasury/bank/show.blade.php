@@ -231,7 +231,8 @@
                                         <select
                                             name="match_refs[{{ $line->id }}]"
                                             form="bank-bulk-match-form"
-                                            class="form-input bank-match-form__select"
+                                            class="form-input bank-match-form__select bank-line__match-select"
+                                            data-line-id="{{ $line->id }}"
                                             aria-label="{{ __('messages.bank_match_choose_item') }}"
                                         >
                                             @include('treasury.bank.partials.match-select-options', [
@@ -263,24 +264,43 @@
                         document.querySelectorAll('input[name="line_ids[]"][form="bank-bulk-match-form"]')
                     );
                 };
+                var syncSelectAll = function () {
+                    if (!selectAll) {
+                        return;
+                    }
 
-                if (!selectAll) {
-                    return;
-                }
+                    var all = boxes();
+                    selectAll.checked = all.length > 0 && all.every(function (item) { return item.checked; });
+                    selectAll.indeterminate = !selectAll.checked && all.some(function (item) { return item.checked; });
+                };
 
-                selectAll.addEventListener('change', function () {
+                document.querySelectorAll('.bank-line__match-select').forEach(function (select) {
+                    select.addEventListener('change', function () {
+                        if (!select.value) {
+                            return;
+                        }
+
+                        var lineId = select.getAttribute('data-line-id');
+                        var box = document.querySelector(
+                            'input[name="line_ids[]"][form="bank-bulk-match-form"][value="' + lineId + '"]'
+                        );
+                        if (box) {
+                            box.checked = true;
+                            syncSelectAll();
+                        }
+                    });
+                });
+
+                if (selectAll) {
+                    selectAll.addEventListener('change', function () {
+                        boxes().forEach(function (box) {
+                            box.checked = selectAll.checked;
+                        });
+                    });
                     boxes().forEach(function (box) {
-                        box.checked = selectAll.checked;
+                        box.addEventListener('change', syncSelectAll);
                     });
-                });
-
-                boxes().forEach(function (box) {
-                    box.addEventListener('change', function () {
-                        var all = boxes();
-                        selectAll.checked = all.length > 0 && all.every(function (item) { return item.checked; });
-                        selectAll.indeterminate = !selectAll.checked && all.some(function (item) { return item.checked; });
-                    });
-                });
+                }
             })();
         </script>
     @endif
