@@ -272,6 +272,40 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringNotContainsString('Train Paris', $html);
     }
 
+    public function test_dropdown_shows_expense_category_on_listed_expense_lines(): void
+    {
+        $context = $this->makeBankContext();
+        $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50],
+        ]);
+        $withCategory = $this->makeStandaloneExpense($context['company']->id, 'Abonnement logiciel', 54.20, 'Télécom');
+        $withoutCategory = $this->makeStandaloneExpense($context['company']->id, 'Café gare', 12);
+
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-12',
+            'label' => 'CB DIVERSES',
+            'debit' => 200,
+            'credit' => 0,
+            'amount' => -200,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('expense:'.$withCategory->id, $html);
+        $this->assertStringContainsString('expense:'.$withoutCategory->id, $html);
+        $this->assertStringContainsString($this->expectedExpenseDropdownLabel($withCategory), $html);
+        $this->assertStringContainsString($this->expectedExpenseDropdownLabel($withoutCategory), $html);
+        $this->assertStringContainsString('Abonnement logiciel (Télécom) — 54.20€', $html);
+        $this->assertStringContainsString('Café gare — 12.00€', $html);
+        $this->assertStringNotContainsString('Café gare (', $html);
+        $this->assertStringNotContainsString('Péage autoroute', $html);
+    }
+
     public function test_dropdown_shows_each_expense_report_amount_next_to_the_mention(): void
     {
         $context = $this->makeBankContext();
@@ -414,7 +448,7 @@ class BankExpenseReportMatchingTest extends TestCase
         return $report->fresh();
     }
 
-    private function makeStandaloneExpense(int $companyId, string $label, float $amount): Expense
+    private function makeStandaloneExpense(int $companyId, string $label, float $amount, ?string $category = null): Expense
     {
         return Expense::create([
             'company_id' => $companyId,
@@ -422,6 +456,7 @@ class BankExpenseReportMatchingTest extends TestCase
             'label' => $label,
             'amount' => $amount,
             'tax_amount' => 20,
+            'category' => $category,
         ]);
     }
 
@@ -430,5 +465,15 @@ class BankExpenseReportMatchingTest extends TestCase
         return __('messages.bank_match_expense_report', [
             'period' => $report->periodLabel(),
         ]).' — '.number_format($amount, 2).'€';
+    }
+
+    private function expectedExpenseDropdownLabel(Expense $expense): string
+    {
+        $label = $expense->label;
+        if (filled($expense->category)) {
+            $label .= ' ('.$expense->category.')';
+        }
+
+        return $label.' — '.number_format((float) $expense->amount, 2).'€';
     }
 }

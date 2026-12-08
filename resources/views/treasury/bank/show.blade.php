@@ -219,7 +219,7 @@
                                                     <optgroup label="{{ __('messages.standalone_expenses') }}">
                                                         @foreach ($candidates['expenses'] as $expense)
                                                             <option value="expense:{{ $expense->id }}">
-                                                                {{ $expense->label }} — @money($expense->amount)
+                                                                {{ $expense->label }}@if (filled($expense->category)) ({{ $expense->category }})@endif — @money($expense->amount)
                                                             </option>
                                                         @endforeach
                                                     </optgroup>
