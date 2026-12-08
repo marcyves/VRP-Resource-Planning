@@ -11,6 +11,7 @@ use App\Models\Expense;
 use App\Models\ExpenseReport;
 use App\Models\Invoice;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -348,15 +349,34 @@ class BankReconciliationService
         }
     }
 
+    /**
+     * Matching dropdown: current calendar year plus December of the previous year.
+     *
+     * SQL: invoices.bill_date BETWEEN '{Y-1}-12-01' AND '{Y}-12-31'
+     */
+    private function constrainToMatchingInvoicePeriod(Builder $query): Builder
+    {
+        $year = now()->year;
+
+        return $query
+            ->whereNotNull('bill_date')
+            ->whereBetween('bill_date', [
+                Carbon::create($year - 1, 12, 1)->toDateString(),
+                Carbon::create($year, 12, 31)->toDateString(),
+            ]);
+    }
+
     private function invoiceCandidates(int $companyId, float $amount, $date, float $tolerance, int $windowDays, ?int $schoolId = null): Collection
     {
         $from = Carbon::parse($date)->subDays($windowDays);
         $to = Carbon::parse($date)->addDays($windowDays);
 
-        $base = Invoice::where('company_id', $companyId)
-            ->whereDoesntHave('bankReconciliation')
-            ->with('school')
-            ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId));
+        $base = $this->constrainToMatchingInvoicePeriod(
+            Invoice::where('company_id', $companyId)
+                ->whereDoesntHave('bankReconciliation')
+                ->with('school')
+                ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId))
+        );
 
         $fitsRemaining = fn (Invoice $invoice) => $invoice->amountTtc() <= $amount + $tolerance;
 
@@ -380,11 +400,13 @@ class BankReconciliationService
         $from = Carbon::parse($date)->subDays($windowDays);
         $to = Carbon::parse($date)->addDays($windowDays);
 
-        $invoices = Invoice::where('company_id', $companyId)
-            ->whereDoesntHave('bankReconciliation')
-            ->whereNotNull('school_id')
-            ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId))
-            ->with('school')
+        $invoices = $this->constrainToMatchingInvoicePeriod(
+            Invoice::where('company_id', $companyId)
+                ->whereDoesntHave('bankReconciliation')
+                ->whereNotNull('school_id')
+                ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId))
+                ->with('school')
+        )
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->amountTtc() <= $amount + $tolerance);
 
