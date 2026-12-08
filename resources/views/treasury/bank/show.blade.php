@@ -90,13 +90,6 @@
         </p>
         <p class="bank-reconciliation-meta__actions">
             <a class="btn btn-secondary btn--compact" href="{{ route('treasury.bank.index', array_filter(['bank' => $import->bankAccount?->bank_id])) }}">{{ __('messages.back_to_imports') }}</a>
-            @if (Auth::user()->getMode() == 'Edit')
-                <form action="{{ route('treasury.bank.imports.destroy', $import) }}" method="post" onsubmit="return confirm(@js(__('messages.bank_import_delete_confirm')));">
-                    @csrf
-                    @method('delete')
-                    <x-button-secondary type="submit" class="btn--compact">{{ __('messages.bank_import_delete') }}</x-button-secondary>
-                </form>
-            @endif
         </p>
     </section>
 
