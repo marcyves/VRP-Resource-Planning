@@ -425,7 +425,7 @@ class BankExpenseReportMatchingTest extends TestCase
         );
         $this->assertStringNotContainsString('Catégorie Transport', $html);
         $this->assertStringNotContainsString('Catégorie Restaurant', $html);
-        $this->assertStringContainsString('<optgroup label="Catégories">', $html);
+        $this->assertStringContainsString('<optgroup label="Catégories (débit)">', $html);
         $this->assertStringNotContainsString('<optgroup label="Sans dossier">', $html);
         $this->assertStringContainsString('expense_category:'.$telecom->id, $html);
         $this->assertMatchesRegularExpression(

@@ -235,7 +235,7 @@
                                                         @endforeach
                                                     </optgroup>
                                                 @endif
-                                                @if ($line->isDebit() && ($candidates['expense_category_groups'] ?? collect())->isNotEmpty())
+                                                @if (($candidates['expense_category_groups'] ?? collect())->isNotEmpty())
                                                     @foreach ($candidates['expense_category_groups'] as $group)
                                                         <optgroup label="{{ $group['label'] }}">
                                                             @foreach ($group['categories'] as $category)
