@@ -9,6 +9,10 @@
             <x-text-input :id="'category_edit_name_'.$category->id" name="name" type="text" value="{{ old('name', $category->name) }}" required maxlength="255" />
             <x-input-error :messages="$errors->get('name')" />
         </div>
+        @include('treasury.partials.expense-category-kind-field', [
+            'fieldId' => 'category_edit_is_credit_'.$category->id,
+            'checked' => $category->isCredit(),
+        ])
         <div class="form-group">
             <x-input-label :for="'category_edit_folder_'.$category->id">{{ __('messages.expense_category_folder') }}</x-input-label>
             <select id="category_edit_folder_{{ $category->id }}" name="folder_id" class="form-input">

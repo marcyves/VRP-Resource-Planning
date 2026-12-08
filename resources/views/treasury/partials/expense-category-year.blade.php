@@ -24,7 +24,12 @@
                 <tbody>
                     @foreach($yearMatrix['rows'] as $row)
                         <tr data-year-row="{{ $row['key'] }}">
-                            <th scope="row">{{ $row['label'] }}</th>
+                            <th scope="row">
+                                {{ $row['label'] }}
+                                @include('treasury.partials.expense-category-kind-badge', [
+                                    'isCredit' => (bool) ($kindByName[$row['name']] ?? false),
+                                ])
+                            </th>
                             @foreach($yearMatrix['months'] as $month)
                                 @php $amount = $row['months'][$month['number']] ?? 0.0; @endphp
                                 <td

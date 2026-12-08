@@ -103,7 +103,7 @@ class BankReconciliationService
                 'invoice_groups' => $this->invoiceGroupCandidates($companyId, $amount, $date, $tolerance, $windowDays, $schoolId),
                 'expenses' => collect(),
                 'expense_reports' => collect(),
-                'expense_categories' => collect(),
+                'expense_categories' => $this->expenseCategoryCandidates($companyId, true),
             ];
         }
 
@@ -112,7 +112,7 @@ class BankReconciliationService
             'invoice_groups' => collect(),
             'expenses' => $this->expenseCandidates($companyId, $amount, $date, $tolerance, $windowDays),
             'expense_reports' => $this->expenseReportCandidates($companyId, $amount, $date, $tolerance, $windowDays),
-            'expense_categories' => $this->expenseCategoryCandidates($companyId),
+            'expense_categories' => $this->expenseCategoryCandidates($companyId, false),
         ];
     }
 
@@ -290,11 +290,15 @@ class BankReconciliationService
 
     private function findExpenseCategoryCandidate(string|int $id, int $companyId, BankStatementLine $line): ExpenseCategory
     {
-        abort_unless($line->isDebit(), 422);
-
-        return ExpenseCategory::where('company_id', $companyId)
+        $category = ExpenseCategory::where('company_id', $companyId)
             ->whereKey($id)
             ->firstOrFail();
+
+        if ($category->isCredit() !== $line->isCredit()) {
+            throw new RuntimeException(__('messages.expense_category_kind_mismatch'));
+        }
+
+        return $category;
     }
 
     private function assertAmountFitsRemaining(float $amount, float $remaining): void
@@ -555,14 +559,15 @@ class BankReconciliationService
     }
 
     /**
-     * Full company catalog, including unused, reordered, and foldered names.
-     * Reusable match targets for bank debits that were never entered in VRP.
+     * Catalog entries whose kind matches the statement line (debit or credit).
      *
-     * SQL: expense_categories.company_id = ?
+     * SQL: expense_categories.company_id = ? AND is_credit = ?
      * ORDER BY folder sort_order, category sort_order, name
      */
-    private function expenseCategoryCandidates(int $companyId): Collection
+    private function expenseCategoryCandidates(int $companyId, bool $isCredit): Collection
     {
-        return ExpenseCategory::orderedForCompany($companyId);
+        return ExpenseCategory::orderedForCompany($companyId)
+            ->filter(fn (ExpenseCategory $category) => $category->isCredit() === $isCredit)
+            ->values();
     }
 }

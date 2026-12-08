@@ -20,6 +20,7 @@
             <x-rune-icon name="layers" :size="18" />
         </span>
         <span class="category-catalog__name">{{ $category->name }}</span>
+        @include('treasury.partials.expense-category-kind-badge', ['isCredit' => $category->isCredit()])
         @include('treasury.partials.expense-category-totals', [
             'totals' => $totals,
             'totalsKey' => $movementKey,

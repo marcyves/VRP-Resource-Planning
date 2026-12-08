@@ -242,8 +242,8 @@
                                                         @endforeach
                                                     </optgroup>
                                                 @endif
-                                                @if ($line->isDebit() && ($candidates['expense_categories'] ?? collect())->isNotEmpty())
-                                                    <optgroup label="{{ __('messages.expense_categories') }}">
+                                                @if (($candidates['expense_categories'] ?? collect())->isNotEmpty())
+                                                    <optgroup label="{{ $line->isCredit() ? __('messages.expense_category_match_credit') : __('messages.expense_category_match_debit') }}">
                                                         @foreach ($candidates['expense_categories'] as $category)
                                                             <option value="expense_category:{{ $category->id }}">
                                                                 {{ $category->name }}

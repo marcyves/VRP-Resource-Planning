@@ -662,6 +662,28 @@ main form.treasury-balance-form--inline .btn {
     min-width: 0;
 }
 
+.category-kind {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--rounded-md);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.category-kind--debit {
+    background: var(--surface-container-high);
+    color: var(--text-secondary);
+}
+
+.category-kind--credit {
+    background: var(--chip-success-bg, var(--surface-container-high));
+    color: var(--chip-success-text, var(--brand-primary));
+}
+
 .category-catalog__meta {
     color: var(--text-secondary);
     font-size: 0.75rem;
@@ -817,7 +839,7 @@ main form.treasury-balance-form--inline .btn {
     left: 0;
     z-index: 1;
     background: var(--surface-table);
-    min-width: 9rem;
+    min-width: 12rem;
 }
 
 .category-year-table thead th:first-child {

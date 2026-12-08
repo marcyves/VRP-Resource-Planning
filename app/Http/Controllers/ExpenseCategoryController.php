@@ -74,6 +74,8 @@ class ExpenseCategoryController extends Controller
                 fn (Collection $names) => $names->push('')
             );
         $yearMatrix = $ledgerService->yearMatrix($movementsByName, $yearNames, $year);
+        $kindByName = ExpenseCategory::where('company_id', $companyId)
+            ->pluck('is_credit', 'name');
 
         return view('treasury.expense-categories', compact(
             'current_year',
@@ -90,6 +92,7 @@ class ExpenseCategoryController extends Controller
             'showUnfiledGroup',
             'categoryTotalTtc',
             'yearMatrix',
+            'kindByName',
         ));
     }
 
@@ -104,6 +107,7 @@ class ExpenseCategoryController extends Controller
             'company_id' => $companyId,
             'folder_id' => $folderId,
             'name' => $name,
+            'is_credit' => (bool) ($validated['is_credit'] ?? false),
             'sort_order' => ExpenseCategory::nextSortOrder($companyId, $folderId),
         ]);
 
@@ -121,7 +125,10 @@ class ExpenseCategoryController extends Controller
         $oldName = $category->name;
         $name = trim($validated['name']);
 
-        $updates = ['name' => $name];
+        $updates = [
+            'name' => $name,
+            'is_credit' => (bool) ($validated['is_credit'] ?? false),
+        ];
 
         if ((int) ($category->folder_id ?? 0) !== (int) ($folderId ?? 0)) {
             $updates['folder_id'] = $folderId;
@@ -234,11 +241,12 @@ class ExpenseCategoryController extends Controller
     }
 
     /**
-     * @return array{name: string, folder_id?: mixed}
+     * @return array{name: string, folder_id?: mixed, is_credit?: mixed}
      */
     private function validateCategory(Request $request, int $companyId, ?int $ignoreId = null): array
     {
         return $request->validate([
+            'is_credit' => ['sometimes', 'boolean'],
             'name' => [
                 'required',
                 'string',
