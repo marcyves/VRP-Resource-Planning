@@ -129,51 +129,6 @@ class TreasuryController extends Controller
         ));
     }
 
-    public function expenseCategories()
-    {
-        $user = Auth::user();
-        $companyId = $user->company_id;
-        $current_year = session('current_year', now()->format('Y'));
-        $year = $current_year === 'all' ? null : (int) $current_year;
-
-        $expenses = Expense::where('company_id', $companyId)
-            ->when($year, fn ($query) => $query->whereYear('expense_date', $year))
-            ->get();
-
-        $categoryTotals = $expenses
-            ->groupBy(fn (Expense $expense) => filled($expense->category) ? $expense->category : '')
-            ->map(function ($group, $key) {
-                return [
-                    'name' => $key === '' ? null : $key,
-                    'count' => $group->count(),
-                    'amount_ht' => $group->sum(fn (Expense $expense) => $expense->amountHt()),
-                    'amount_ttc' => $group->sum(fn (Expense $expense) => $expense->amountTtc()),
-                ];
-            })
-            ->sort(function (array $left, array $right) {
-                if ($left['name'] === null) {
-                    return 1;
-                }
-                if ($right['name'] === null) {
-                    return -1;
-                }
-
-                return strcasecmp($left['name'], $right['name']);
-            })
-            ->values();
-
-        $categoryTotalHt = $categoryTotals->sum('amount_ht');
-        $categoryTotalTtc = $categoryTotals->sum('amount_ttc');
-
-        return view('treasury.expense-categories', compact(
-            'current_year',
-            'year',
-            'categoryTotals',
-            'categoryTotalHt',
-            'categoryTotalTtc',
-        ));
-    }
-
     public function invoices(Request $request, ElectronicInvoiceService $electronicInvoiceService)
     {
         $user = Auth::user();
@@ -519,9 +474,7 @@ class TreasuryController extends Controller
 
     private function companyCategoryNames(int $companyId)
     {
-        $catalog = ExpenseCategory::where('company_id', $companyId)
-            ->orderBy('name')
-            ->pluck('name');
+        $catalog = ExpenseCategory::orderedForCompany($companyId)->pluck('name');
 
         $used = Expense::where('company_id', $companyId)
             ->whereNotNull('category')
@@ -530,7 +483,7 @@ class TreasuryController extends Controller
             ->orderBy('category')
             ->pluck('category');
 
-        return $catalog->merge($used)->unique()->sortBy(fn ($name) => mb_strtolower((string) $name))->values();
+        return $catalog->merge($used->diff($catalog))->values();
     }
 
     private function expenseOptions(): array
