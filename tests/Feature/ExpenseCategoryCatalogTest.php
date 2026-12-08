@@ -1121,12 +1121,11 @@ class ExpenseCategoryCatalogTest extends TestCase
 
     private function matchSelectHtml(string $html, BankStatementLine $line): string
     {
-        $needle = '/lines/'.$line->id.'/match';
-        $offset = strpos($html, $needle);
-        $this->assertNotFalse($offset, "Match form for line {$line->id} not found.");
-
-        $chunk = substr($html, $offset, 5000);
-        $this->assertSame(1, preg_match('/<select name="match_ref"[^>]*>.*?<\/select>/s', $chunk, $match), "Select missing for line {$line->id}.");
+        $this->assertSame(
+            1,
+            preg_match('/<select[^>]*name="match_refs\['.$line->id.'\]"[^>]*>.*?<\/select>/s', $html, $match),
+            "Select missing for line {$line->id}."
+        );
 
         return $match[0];
     }

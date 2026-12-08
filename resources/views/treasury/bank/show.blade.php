@@ -63,6 +63,11 @@
             'reconciled' => $reconciledFilter !== 'all' ? $reconciledFilter : null,
         ]));
     };
+
+    $matchableLines = $lines->filter(fn (\App\Models\BankStatementLine $line) => ! $line->isReconciled());
+    $canBulkMatch = Auth::user()->getMode() == 'Edit' && $matchableLines->isNotEmpty();
+    $columnCount = 5 + (Auth::user()->getMode() == 'Edit' ? 1 : 0) + ($canBulkMatch ? 1 : 0);
+    $suggestions = $suggestions ?? [];
 @endphp
 
 <x-app-layout>
@@ -94,26 +99,49 @@
     </section>
 
     <section>
-        <form method="get" action="{{ route('treasury.bank.imports.show', $import) }}" class="bank-reconciliation-toolbar nice-form nice-form--embedded">
-            <input type="hidden" name="sort" value="{{ $sort }}" />
-            <input type="hidden" name="direction" value="{{ $direction }}" />
-            <div class="form-group">
-                <x-input-label for="reconciled_filter">{{ __('messages.bank_reconciliation_filter') }}</x-input-label>
-                <select name="reconciled" id="reconciled_filter" class="form-input" onchange="this.form.submit()">
-                    <option value="all" @selected($reconciledFilter === 'all')>{{ __('messages.bank_reconciliation_filter_all') }}</option>
-                    <option value="reconciled" @selected($reconciledFilter === 'reconciled')>{{ __('messages.bank_reconciliation_filter_reconciled') }}</option>
-                    <option value="unreconciled" @selected($reconciledFilter === 'unreconciled')>{{ __('messages.bank_reconciliation_filter_unreconciled') }}</option>
-                </select>
-            </div>
-            <p class="form-hint bank-reconciliation-toolbar__count">
-                {{ trans_choice('messages.bank_reconciliation_lines_shown', $lines->count(), ['count' => $lines->count(), 'total' => $import->lines_count]) }}
-            </p>
-        </form>
+        <div class="bank-reconciliation-toolbar-wrap">
+            <form method="get" action="{{ route('treasury.bank.imports.show', $import) }}" class="bank-reconciliation-toolbar nice-form nice-form--embedded">
+                <input type="hidden" name="sort" value="{{ $sort }}" />
+                <input type="hidden" name="direction" value="{{ $direction }}" />
+                <div class="form-group">
+                    <x-input-label for="reconciled_filter">{{ __('messages.bank_reconciliation_filter') }}</x-input-label>
+                    <select name="reconciled" id="reconciled_filter" class="form-input" onchange="this.form.submit()">
+                        <option value="all" @selected($reconciledFilter === 'all')>{{ __('messages.bank_reconciliation_filter_all') }}</option>
+                        <option value="reconciled" @selected($reconciledFilter === 'reconciled')>{{ __('messages.bank_reconciliation_filter_reconciled') }}</option>
+                        <option value="unreconciled" @selected($reconciledFilter === 'unreconciled')>{{ __('messages.bank_reconciliation_filter_unreconciled') }}</option>
+                    </select>
+                </div>
+                <p class="form-hint bank-reconciliation-toolbar__count">
+                    {{ trans_choice('messages.bank_reconciliation_lines_shown', $lines->count(), ['count' => $lines->count(), 'total' => $import->lines_count]) }}
+                </p>
+            </form>
+            @if ($canBulkMatch)
+                <form
+                    id="bank-bulk-match-form"
+                    action="{{ route('treasury.bank.imports.match-bulk', $import) }}"
+                    method="post"
+                    class="bank-match-form bank-match-form--header"
+                >
+                    @csrf
+                    <x-button-primary type="submit" class="btn--compact">{{ __('messages.match') }}</x-button-primary>
+                </form>
+            @endif
+        </div>
 
         <div class="data-table bank-reconciliation-table">
             <table>
                 <thead>
                     <tr>
+                        @if ($canBulkMatch)
+                            <th class="bank-reconciliation-table__select">
+                                <input
+                                    type="checkbox"
+                                    id="bank-match-select-all"
+                                    form="bank-bulk-match-form"
+                                    aria-label="{{ __('messages.bank_match_select_all') }}"
+                                />
+                            </th>
+                        @endif
                         <th class="bank-reconciliation-table__sortable">
                             <a href="{{ $sortLink('date') }}" @class(['bank-reconciliation-table__sort-link', 'bank-reconciliation-table__sort-link--active' => $sort === 'date'])">
                                 {{ __('messages.date') }}
@@ -141,6 +169,20 @@
                 <tbody>
                     @forelse ($lines as $line)
                         <tr @class(['bank-line--reconciled' => $line->isReconciled(), 'bank-line--partial' => $line->isPartiallyReconciled()])>
+                            @if ($canBulkMatch)
+                                <td class="bank-reconciliation-table__select">
+                                    @if (! $line->isReconciled())
+                                        <input
+                                            type="checkbox"
+                                            form="bank-bulk-match-form"
+                                            name="line_ids[]"
+                                            value="{{ $line->id }}"
+                                            class="bank-line__select"
+                                            aria-label="{{ __('messages.bank_match_select_line') }}"
+                                        />
+                                    @endif
+                                </td>
+                            @endif
                             <td class="date">@formatDate($line->operation_date)</td>
                             <td class="bank-line__label">{{ $line->label }}</td>
                             <td class="money">@if($line->debit > 0)@money($line->debit)@endif</td>
@@ -186,76 +228,25 @@
                                     @endif
                                     @if (! $line->isReconciled())
                                         @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect(), 'expense_category_groups' => collect()]; @endphp
-                                        <form action="{{ route('treasury.bank.imports.match', [$import, $line]) }}" method="post" class="bank-match-form">
-                                            @csrf
-                                            <select name="match_ref" class="form-input bank-match-form__select" required>
-                                                <option value="">{{ __('messages.bank_match_choose_item') }}</option>
-                                                @if ($line->isCredit() && ($candidates['invoice_groups'] ?? collect())->isNotEmpty())
-                                                    <optgroup label="{{ __('messages.bank_match_invoice_groups') }}">
-                                                        @foreach ($candidates['invoice_groups'] as $group)
-                                                            <option value="invoices:{{ $group->invoices->pluck('id')->implode(',') }}">
-                                                                {{ __('messages.bank_match_invoice_group_option', [
-                                                                    'client' => $group->school?->name ?? '—',
-                                                                    'count' => $group->invoices->count(),
-                                                                    'amount' => number_format($group->total, 2, ',', ' '),
-                                                                ]) }}
-                                                                — {{ $group->invoices->pluck('id')->implode(', ') }}
-                                                            </option>
-                                                        @endforeach
-                                                    </optgroup>
-                                                @endif
-                                                @if ($line->isCredit() && $candidates['invoices']->isNotEmpty())
-                                                    <optgroup label="{{ __('messages.invoices') }}">
-                                                        @foreach ($candidates['invoices'] as $invoice)
-                                                            <option value="invoice:{{ $invoice->id }}">
-                                                                {{ $invoice->id }} — @money($invoice->amountTtc()) {{ __('messages.amount_ttc') }}
-                                                                @if ($invoice->school)
-                                                                    ({{ $invoice->school->name }})
-                                                                @endif
-                                                                ({{ $invoice->bill_date ? \Carbon\Carbon::parse($invoice->bill_date)->format('d/m/Y') : '—' }})
-                                                            </option>
-                                                        @endforeach
-                                                    </optgroup>
-                                                @endif
-                                                @if ($line->isDebit() && $candidates['expenses']->isNotEmpty())
-                                                    <optgroup label="{{ __('messages.standalone_expenses') }}">
-                                                        @foreach ($candidates['expenses'] as $expense)
-                                                            <option value="expense:{{ $expense->id }}">
-                                                                {{ $expense->label }}{{ $categorySuffix($expense->category) }} — @money($expense->amount)
-                                                            </option>
-                                                        @endforeach
-                                                    </optgroup>
-                                                @endif
-                                                @if ($line->isDebit() && $candidates['expense_reports']->isNotEmpty())
-                                                    <optgroup label="{{ __('messages.expense_reports') }}">
-                                                        @foreach ($candidates['expense_reports'] as $report)
-                                                            <option value="expense_report:{{ $report->id }}">
-                                                                {{ __('messages.bank_match_expense_report', ['period' => $report->periodLabel()]) }} — @money($report->expenses_sum_amount)
-                                                            </option>
-                                                        @endforeach
-                                                    </optgroup>
-                                                @endif
-                                                @if (($candidates['expense_category_groups'] ?? collect())->isNotEmpty())
-                                                    @foreach ($candidates['expense_category_groups'] as $group)
-                                                        <optgroup label="{{ $group['label'] }}">
-                                                            @foreach ($group['categories'] as $category)
-                                                                <option value="expense_category:{{ $category->id }}">
-                                                                    {{ $category->name }}
-                                                                </option>
-                                                            @endforeach
-                                                        </optgroup>
-                                                    @endforeach
-                                                @endif
-                                            </select>
-                                            <x-button-primary type="submit" class="btn--compact">{{ __('messages.match') }}</x-button-primary>
-                                        </form>
+                                        <select
+                                            name="match_refs[{{ $line->id }}]"
+                                            form="bank-bulk-match-form"
+                                            class="form-input bank-match-form__select bank-line__match-select"
+                                            data-line-id="{{ $line->id }}"
+                                            aria-label="{{ __('messages.bank_match_choose_item') }}"
+                                        >
+                                            @include('treasury.bank.partials.match-select-options', [
+                                                'candidates' => $candidates,
+                                                'categorySuffix' => $categorySuffix,
+                                            ])
+                                        </select>
                                     @endif
                                 </td>
                             @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ Auth::user()->getMode() == 'Edit' ? 6 : 5 }}" class="treasury-empty">
+                            <td colspan="{{ $columnCount }}" class="treasury-empty">
                                 <x-empty-state icon="banknote">{{ __('messages.bank_reconciliation_no_lines') }}</x-empty-state>
                             </td>
                         </tr>
@@ -264,4 +255,53 @@
             </table>
         </div>
     </section>
+    @if ($canBulkMatch)
+        <script>
+            (function () {
+                var selectAll = document.getElementById('bank-match-select-all');
+                var boxes = function () {
+                    return Array.prototype.slice.call(
+                        document.querySelectorAll('input[name="line_ids[]"][form="bank-bulk-match-form"]')
+                    );
+                };
+                var syncSelectAll = function () {
+                    if (!selectAll) {
+                        return;
+                    }
+
+                    var all = boxes();
+                    selectAll.checked = all.length > 0 && all.every(function (item) { return item.checked; });
+                    selectAll.indeterminate = !selectAll.checked && all.some(function (item) { return item.checked; });
+                };
+
+                document.querySelectorAll('.bank-line__match-select').forEach(function (select) {
+                    select.addEventListener('change', function () {
+                        if (!select.value) {
+                            return;
+                        }
+
+                        var lineId = select.getAttribute('data-line-id');
+                        var box = document.querySelector(
+                            'input[name="line_ids[]"][form="bank-bulk-match-form"][value="' + lineId + '"]'
+                        );
+                        if (box) {
+                            box.checked = true;
+                            syncSelectAll();
+                        }
+                    });
+                });
+
+                if (selectAll) {
+                    selectAll.addEventListener('change', function () {
+                        boxes().forEach(function (box) {
+                            box.checked = selectAll.checked;
+                        });
+                    });
+                    boxes().forEach(function (box) {
+                        box.addEventListener('change', syncSelectAll);
+                    });
+                }
+            })();
+        </script>
+    @endif
 </x-app-layout>

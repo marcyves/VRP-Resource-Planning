@@ -9,10 +9,12 @@ use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
 use App\Models\Invoice;
 use App\Services\BankStatement\BankReconciliationService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class BankController extends Controller
 {
@@ -350,6 +352,92 @@ class BankController extends Controller
         ));
     }
 
+    public function matchMany(Request $request, BankStatementImport $import)
+    {
+        $this->authorizeImport($import);
+
+        $validated = $request->validate([
+            'line_ids' => 'required|array|min:1',
+            'line_ids.*' => 'integer',
+            'match_refs' => 'array',
+            'match_refs.*' => 'nullable|string',
+        ], [
+            'line_ids.required' => __('messages.bank_match_no_lines'),
+            'line_ids.min' => __('messages.bank_match_no_lines'),
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['line_ids'])));
+        $matchRefs = $validated['match_refs'] ?? [];
+
+        $selected = BankStatementLine::query()
+            ->where('bank_statement_import_id', $import->id)
+            ->whereIn('id', $ids)
+            ->with('reconciliations')
+            ->get()
+            ->sortBy(fn (BankStatementLine $line) => array_search($line->id, $ids, true))
+            ->values();
+
+        if ($selected->isEmpty()) {
+            session()->flash('danger', __('messages.bank_match_no_lines'));
+
+            return redirect()->back();
+        }
+
+        $matched = 0;
+        $skipped = 0;
+        $lastError = null;
+        $lastMatched = null;
+        $lastInvoiceCount = null;
+
+        foreach ($selected as $line) {
+            $matchRef = trim((string) ($matchRefs[$line->id] ?? ''));
+
+            if ($matchRef === '') {
+                $skipped++;
+                $lastError = __('messages.bank_match_choose_item');
+
+                continue;
+            }
+
+            try {
+                [$fresh, $invoiceCount] = $this->applyMatchRef($line, $matchRef, $import->company_id);
+                $matched++;
+                $lastMatched = $fresh;
+                $lastInvoiceCount = $invoiceCount;
+            } catch (\Throwable $e) {
+                $skipped++;
+                $lastError = $this->matchExceptionMessage($e);
+            }
+        }
+
+        if ($matched === 0) {
+            session()->flash('danger', $lastError ?: __('messages.bank_match_invalid_type'));
+
+            return redirect()->back();
+        }
+
+        if ($skipped === 0 && $matched === 1 && $lastMatched) {
+            $this->flashMatchResult($lastMatched, $lastInvoiceCount);
+
+            return redirect()->back();
+        }
+
+        if ($skipped === 0) {
+            session()->flash('success', trans_choice('messages.bank_match_bulk_success', $matched, [
+                'count' => $matched,
+            ]));
+
+            return redirect()->back();
+        }
+
+        session()->flash('success', __('messages.bank_match_bulk_partial', [
+            'matched' => $matched,
+            'skipped' => $skipped,
+        ]));
+
+        return redirect()->back();
+    }
+
     public function match(Request $request, BankStatementImport $import, BankStatementLine $line)
     {
         $this->authorizeImport($import);
@@ -360,25 +448,10 @@ class BankController extends Controller
         ]);
 
         try {
-            if (preg_match('/^invoices:(.+)$/', $validated['match_ref'], $parts)) {
-                $invoiceIds = array_filter(explode(',', $parts[1]));
-                $reconciliations = $this->reconciliationService->matchInvoices($line, $invoiceIds, $import->company_id);
-                $this->flashMatchResult($line, $reconciliations->count());
-            } elseif (preg_match('/^(invoice|expense|expense_report|expense_category):(.+)$/', $validated['match_ref'], $parts)) {
-                $this->reconciliationService->match(
-                    $line,
-                    $parts[1],
-                    $parts[2],
-                    $import->company_id,
-                );
-                $this->flashMatchResult($line);
-            } else {
-                session()->flash('danger', __('messages.bank_match_invalid_type'));
-
-                return redirect()->back();
-            }
+            [$fresh, $invoiceCount] = $this->applyMatchRef($line, $validated['match_ref'], $import->company_id);
+            $this->flashMatchResult($fresh, $invoiceCount);
         } catch (\Throwable $e) {
-            session()->flash('danger', $e->getMessage());
+            session()->flash('danger', $this->matchExceptionMessage($e));
         }
 
         return redirect()->back();
@@ -457,6 +530,42 @@ class BankController extends Controller
             ->values();
 
         return [$lines, $sort, $direction, $reconciledFilter];
+    }
+
+    /**
+     * @return array{0: BankStatementLine, 1: int|null}
+     */
+    private function applyMatchRef(BankStatementLine $line, string $matchRef, int $companyId): array
+    {
+        if (preg_match('/^invoices:(.+)$/', $matchRef, $parts)) {
+            $invoiceIds = array_filter(explode(',', $parts[1]));
+            $reconciliations = $this->reconciliationService->matchInvoices($line, $invoiceIds, $companyId);
+
+            return [$line->fresh(['reconciliations']) ?? $line, $reconciliations->count()];
+        }
+
+        if (preg_match('/^(invoice|expense|expense_report|expense_category):(.+)$/', $matchRef, $parts)) {
+            $this->reconciliationService->match($line, $parts[1], $parts[2], $companyId);
+
+            return [$line->fresh(['reconciliations']) ?? $line, null];
+        }
+
+        throw new \RuntimeException(__('messages.bank_match_invalid_type'));
+    }
+
+    private function matchExceptionMessage(\Throwable $e): string
+    {
+        if ($e instanceof ModelNotFoundException) {
+            return __('messages.bank_match_invalid_type');
+        }
+
+        if ($e instanceof HttpExceptionInterface) {
+            return $e->getMessage() !== '' ? $e->getMessage() : __('messages.bank_match_invalid_type');
+        }
+
+        $message = trim($e->getMessage());
+
+        return $message !== '' ? $message : __('messages.bank_match_invalid_type');
     }
 
     private function authorizeBank(Bank $bank): void

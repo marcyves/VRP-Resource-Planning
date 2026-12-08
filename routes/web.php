@@ -209,6 +209,7 @@ Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(functi
     Route::post('/treasury/bank/import', [BankController::class, 'storeImport'])->name('treasury.bank.import');
     Route::get('/treasury/bank/imports/{import}', [BankController::class, 'show'])->name('treasury.bank.imports.show');
     Route::delete('/treasury/bank/imports/{import}', [BankController::class, 'destroyImport'])->name('treasury.bank.imports.destroy');
+    Route::post('/treasury/bank/imports/{import}/match', [BankController::class, 'matchMany'])->name('treasury.bank.imports.match-bulk');
     Route::post('/treasury/bank/imports/{import}/lines/{line}/match', [BankController::class, 'match'])->name('treasury.bank.imports.match');
     Route::delete('/treasury/bank/imports/{import}/matches/{reconciliation}', [BankController::class, 'unmatch'])->name('treasury.bank.imports.unmatch');
 
