@@ -54,12 +54,11 @@ class BankExpenseReportMatchingTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $expectedReport = __('messages.bank_match_expense_report', [
-            'period' => $report->periodLabel(),
-        ]);
+        $expectedReport = $this->expectedReportDropdownLabel($report, 150);
 
         $this->assertStringContainsString('expense_report:'.$report->id, $html);
         $this->assertStringContainsString($expectedReport, $html);
+        $this->assertStringContainsString('Note de frais Avril 2026 — 150.00€', $html);
         $this->assertStringContainsString('Note de frais', $html);
         $this->assertStringContainsString('avril 2026', mb_strtolower($html));
         $this->assertStringNotContainsString('Péage autoroute', $html);
@@ -273,6 +272,40 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringNotContainsString('Train Paris', $html);
     }
 
+    public function test_dropdown_shows_each_expense_report_amount_next_to_the_mention(): void
+    {
+        $context = $this->makeBankContext();
+        $april = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50],
+            ['label' => 'Restaurant client', 'amount' => 107.50],
+        ]);
+        $march = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Hôtel mission', 'amount' => 80],
+        ], 3);
+
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-28',
+            'label' => 'VIREMENT REMBOURSEMENT NDF',
+            'debit' => 200,
+            'credit' => 0,
+            'amount' => -200,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString($this->expectedReportDropdownLabel($april, 150), $html);
+        $this->assertStringContainsString($this->expectedReportDropdownLabel($march, 80), $html);
+        $this->assertStringContainsString('Note de frais Avril 2026 — 150.00€', $html);
+        $this->assertStringContainsString('Note de frais Mars 2026 — 80.00€', $html);
+        $this->assertStringNotContainsString('Péage autoroute', $html);
+        $this->assertStringNotContainsString('Hôtel mission', $html);
+    }
+
     /**
      * @return array{admin: User, company: Company, school: School, bank: Bank, account: BankAccount}
      */
@@ -390,5 +423,12 @@ class BankExpenseReportMatchingTest extends TestCase
             'amount' => $amount,
             'tax_amount' => 20,
         ]);
+    }
+
+    private function expectedReportDropdownLabel(ExpenseReport $report, float $amount): string
+    {
+        return __('messages.bank_match_expense_report', [
+            'period' => $report->periodLabel(),
+        ]).' — '.number_format($amount, 2).'€';
     }
 }

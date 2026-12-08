@@ -228,7 +228,7 @@
                                                     <optgroup label="{{ __('messages.expense_reports') }}">
                                                         @foreach ($candidates['expense_reports'] as $report)
                                                             <option value="expense_report:{{ $report->id }}">
-                                                                {{ __('messages.bank_match_expense_report', ['period' => $report->periodLabel()]) }}
+                                                                {{ __('messages.bank_match_expense_report', ['period' => $report->periodLabel()]) }} — @money($report->expenses_sum_amount)
                                                             </option>
                                                         @endforeach
                                                     </optgroup>
