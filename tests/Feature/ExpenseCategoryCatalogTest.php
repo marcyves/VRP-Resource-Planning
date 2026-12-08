@@ -51,8 +51,9 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertSee('data-category-view="year"', false)
             ->assertDontSee(__('messages.expense_category_totals'), false)
             ->assertSee('Restaurant', false)
-            ->assertSee('data-category-kind="debit"', false)
-            ->assertSee(__('messages.debit'), false)
+            ->assertDontSee('data-category-kind="debit"', false)
+            ->assertDontSee('category-kind--debit', false)
+            ->assertDontSee('>'.__('messages.debit').'<', false)
             ->assertSee(__('messages.expense_category_is_credit'), false)
             ->assertSee('data-category-dialog-open="category-add-dialog"', false)
             ->assertSee('var(--rune-duotone-primary, #00236f)', false);
@@ -557,6 +558,7 @@ class ExpenseCategoryCatalogTest extends TestCase
     public function test_creating_a_credit_category_defaults_debit_and_shows_the_kind(): void
     {
         $admin = $this->makeAdmin();
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Restaurant');
 
         $this->actingAs($admin)
             ->get(route('treasury.expenses.categories'))
@@ -590,7 +592,24 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertOk()
             ->assertSee('data-category-kind="credit"', false)
             ->assertSee(__('messages.credit'), false)
+            ->assertDontSee('data-category-kind="debit"', false)
+            ->assertDontSee('category-kind--debit', false)
             ->getContent();
+
+        $this->assertSame(2, substr_count($html, 'data-category-kind="credit"'));
+        $this->assertSame(0, substr_count($html, 'data-category-kind="debit"'));
+        $this->assertSame(1, preg_match(
+            '/data-category-toggle="category:Restaurant"[^>]*>(.*?)data-category-movements="category:Restaurant"/s',
+            $html,
+            $restaurantRow
+        ));
+        $this->assertStringNotContainsString('data-category-kind', $restaurantRow[1]);
+        $this->assertSame(1, preg_match(
+            '/data-year-row="category:Restaurant">\s*<th scope="row">(.*?)<\/th>/s',
+            $html,
+            $restaurantYear
+        ));
+        $this->assertStringNotContainsString('data-category-kind', $restaurantYear[1]);
 
         $this->assertMatchesRegularExpression(
             '/id="category_edit_is_credit_'.$category->id.'"[^>]*\bchecked\b/',
