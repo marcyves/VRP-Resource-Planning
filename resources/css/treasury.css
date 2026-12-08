@@ -1310,10 +1310,6 @@ main form.treasury-balance-form--inline .btn {
     gap: var(--spacing-2);
 }
 
-.bank-reconciliation-meta__actions form {
-    display: inline;
-}
-
 .bank-reconciliation-meta {
     margin-bottom: var(--spacing-4);
 }
