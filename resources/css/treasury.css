@@ -564,11 +564,58 @@ main form.treasury-balance-form--inline .btn {
     font-size: 0.75rem;
 }
 
+.category-catalog__totals {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-4);
+    margin-left: auto;
+}
+
+.category-catalog__total {
+    display: grid;
+    justify-items: end;
+    gap: 0.05rem;
+    min-width: 4.75rem;
+}
+
+.category-catalog__total-label {
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.category-catalog__total-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.category-catalog__row--folder .category-catalog__total-value {
+    font-weight: 700;
+}
+
 .category-catalog__actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.125rem;
-    margin-left: auto;
+    min-width: 8.25rem;
+}
+
+@media (max-width: 720px) {
+    .category-catalog__totals {
+        width: 100%;
+        margin-left: 0;
+        justify-content: flex-end;
+        order: 5;
+    }
+
+    .category-catalog__actions {
+        width: 100%;
+        justify-content: flex-end;
+        order: 6;
+    }
 }
 
 .category-catalog__actions form {

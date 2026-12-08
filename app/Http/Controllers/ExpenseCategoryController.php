@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseCategoryFolder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
@@ -32,47 +33,35 @@ class ExpenseCategoryController extends Controller
 
         $catalogEmpty = $folders->isEmpty() && $unfiledCategories->isEmpty();
 
-        $expenses = Expense::where('company_id', $companyId)
-            ->when($year, fn ($query) => $query->whereYear('expense_date', $year))
-            ->get();
+        $totalsByName = $this->expenseTotalsByCategory($companyId, $year);
+        $catalogNames = $folders
+            ->flatMap(fn (ExpenseCategoryFolder $folder) => $folder->categories->pluck('name'))
+            ->concat($unfiledCategories->pluck('name'))
+            ->all();
 
-        $catalogOrder = ExpenseCategory::orderedForCompany($companyId)
-            ->pluck('name')
+        $folderTotals = $folders->mapWithKeys(function (ExpenseCategoryFolder $folder) use ($totalsByName) {
+            return [$folder->id => $this->sumNamedTotals($totalsByName, $folder->categories->pluck('name'))];
+        });
+
+        $orphanTotals = $totalsByName
+            ->except(array_merge($catalogNames, ['']))
+            ->map(fn (array $totals, mixed $name) => ['name' => (string) $name] + $totals)
+            ->sortBy(fn (array $row) => mb_strtolower($row['name']), SORT_NATURAL)
             ->values();
 
-        $categoryTotals = $expenses
-            ->groupBy(fn (Expense $expense) => filled($expense->category) ? $expense->category : '')
-            ->map(function ($group, $key) {
-                return [
-                    'name' => $key === '' ? null : $key,
-                    'count' => $group->count(),
-                    'amount_ht' => $group->sum(fn (Expense $expense) => $expense->amountHt()),
-                    'amount_ttc' => $group->sum(fn (Expense $expense) => $expense->amountTtc()),
-                ];
-            })
-            ->sort(function (array $left, array $right) use ($catalogOrder) {
-                if ($left['name'] === null) {
-                    return 1;
-                }
-                if ($right['name'] === null) {
-                    return -1;
-                }
+        $uncategorizedTotals = $this->totalsForName($totalsByName, '');
+        $unfiledTotals = $this->sumTotals([
+            $this->sumNamedTotals($totalsByName, $unfiledCategories->pluck('name')),
+            $this->sumNamedTotals($totalsByName, $orphanTotals->pluck('name')),
+            $uncategorizedTotals,
+        ]);
 
-                $leftIndex = $catalogOrder->search($left['name']);
-                $rightIndex = $catalogOrder->search($right['name']);
-                $leftIndex = $leftIndex === false ? PHP_INT_MAX : $leftIndex;
-                $rightIndex = $rightIndex === false ? PHP_INT_MAX : $rightIndex;
+        $showUnfiledGroup = $unfiledCategories->isNotEmpty()
+            || $orphanTotals->isNotEmpty()
+            || $uncategorizedTotals['count'] > 0
+            || $folders->isEmpty();
 
-                if ($leftIndex === $rightIndex) {
-                    return strcasecmp($left['name'], $right['name']);
-                }
-
-                return $leftIndex <=> $rightIndex;
-            })
-            ->values();
-
-        $categoryTotalHt = $categoryTotals->sum('amount_ht');
-        $categoryTotalTtc = $categoryTotals->sum('amount_ttc');
+        $categoryTotalTtc = $totalsByName->sum('amount_ttc');
 
         return view('treasury.expense-categories', compact(
             'current_year',
@@ -80,8 +69,12 @@ class ExpenseCategoryController extends Controller
             'folders',
             'unfiledCategories',
             'catalogEmpty',
-            'categoryTotals',
-            'categoryTotalHt',
+            'totalsByName',
+            'folderTotals',
+            'unfiledTotals',
+            'orphanTotals',
+            'uncategorizedTotals',
+            'showUnfiledGroup',
             'categoryTotalTtc',
         ));
     }
@@ -287,6 +280,72 @@ class ExpenseCategoryController extends Controller
         }
 
         return (int) $folderId;
+    }
+
+    /**
+     * @return Collection<string, array{count: int, amount_ht: float, amount_ttc: float}>
+     */
+    private function expenseTotalsByCategory(int $companyId, ?int $year): Collection
+    {
+        return Expense::where('company_id', $companyId)
+            ->when($year, fn ($query) => $query->whereYear('expense_date', $year))
+            ->get()
+            ->groupBy(fn (Expense $expense) => filled($expense->category) ? $expense->category : '')
+            ->map(fn ($group) => [
+                'count' => $group->count(),
+                'amount_ht' => $group->sum(fn (Expense $expense) => $expense->amountHt()),
+                'amount_ttc' => $group->sum(fn (Expense $expense) => $expense->amountTtc()),
+            ]);
+    }
+
+    /**
+     * @return array{count: int, amount_ht: float, amount_ttc: float}
+     */
+    private function totalsForName(Collection $totalsByName, string $name): array
+    {
+        return $totalsByName->get($name, [
+            'count' => 0,
+            'amount_ht' => 0.0,
+            'amount_ttc' => 0.0,
+        ]);
+    }
+
+    /**
+     * @param  iterable<int, string|null>  $names
+     * @return array{count: int, amount_ht: float, amount_ttc: float}
+     */
+    private function sumNamedTotals(Collection $totalsByName, iterable $names): array
+    {
+        $parts = [];
+        foreach ($names as $name) {
+            if (! filled($name)) {
+                continue;
+            }
+            $parts[] = $this->totalsForName($totalsByName, (string) $name);
+        }
+
+        return $this->sumTotals($parts);
+    }
+
+    /**
+     * @param  iterable<int, array{count: int, amount_ht: float, amount_ttc: float}>  $parts
+     * @return array{count: int, amount_ht: float, amount_ttc: float}
+     */
+    private function sumTotals(iterable $parts): array
+    {
+        $sum = [
+            'count' => 0,
+            'amount_ht' => 0.0,
+            'amount_ttc' => 0.0,
+        ];
+
+        foreach ($parts as $part) {
+            $sum['count'] += $part['count'];
+            $sum['amount_ht'] += $part['amount_ht'];
+            $sum['amount_ttc'] += $part['amount_ttc'];
+        }
+
+        return $sum;
     }
 
     private function authorizeCategory(ExpenseCategory $category): void
