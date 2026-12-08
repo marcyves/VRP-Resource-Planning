@@ -576,6 +576,7 @@ class BankReconciliationService
      *    WHERE company_id = ? AND expense_report_id IS NOT NULL
      *      AND category IS NOT NULL AND category != ''
      * )
+     * ORDER BY folder sort_order, category sort_order, name
      */
     private function expenseCategoryCandidates(int $companyId): Collection
     {
@@ -593,9 +594,9 @@ class BankReconciliationService
         }
 
         return ExpenseCategory::query()
-            ->where('company_id', $companyId)
-            ->whereIn('name', $names)
-            ->orderBy('name')
+            ->where('expense_categories.company_id', $companyId)
+            ->whereIn('expense_categories.name', $names)
+            ->ordered()
             ->get();
     }
 }

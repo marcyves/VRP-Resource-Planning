@@ -242,7 +242,8 @@ nav.breadcrumb .breadcrumb__select:focus {
 .icon.icon--pdf-view,
 .icon.icon--invoice-manual,
 .icon.icon--e-invoice,
-.icon.icon--archive {
+.icon.icon--archive,
+.icon.icon--sort {
     box-sizing: border-box;
     width: 2rem;
     height: 2rem;
@@ -266,7 +267,8 @@ nav.breadcrumb .breadcrumb__select:focus {
 .icon.icon--pdf-view:hover,
 .icon.icon--invoice-manual:hover,
 .icon.icon--e-invoice:hover,
-.icon.icon--archive:hover {
+.icon.icon--archive:hover,
+.icon.icon--sort:hover {
     background: var(--icon-action-hover-bg);
     border-color: var(--icon-action-hover-border);
     box-shadow: var(--shadow-sm);
@@ -289,7 +291,8 @@ nav.breadcrumb .breadcrumb__select:focus {
 .icon.icon--pdf-view:focus-visible,
 .icon.icon--invoice-manual:focus-visible,
 .icon.icon--e-invoice:focus-visible,
-.icon.icon--archive:focus-visible {
+.icon.icon--archive:focus-visible,
+.icon.icon--sort:focus-visible {
     outline: 2px solid var(--brand-secondary);
     outline-offset: 2px;
 }
@@ -312,7 +315,8 @@ nav.breadcrumb .breadcrumb__select:focus {
 .icon.icon--pdf-download svg,
 .icon.icon--pdf-view svg,
 .icon.icon--archive svg,
-.icon.icon--e-invoice svg {
+.icon.icon--e-invoice svg,
+.icon.icon--sort svg {
     width: 1.125rem;
     height: 1.125rem;
     max-width: 100%;
@@ -324,12 +328,18 @@ nav.breadcrumb .breadcrumb__select:focus {
 }
 
 .icon.icon--disabled,
-.icon.icon--disabled:hover {
+.icon.icon--disabled:hover,
+.icon.icon--sort:disabled,
+.icon.icon--sort:disabled:hover {
     opacity: 0.35;
     cursor: not-allowed;
     background: transparent;
     border-color: var(--icon-action-border);
     box-shadow: none;
+}
+
+.icon.icon--sort-down .rune-icon {
+    transform: rotate(180deg);
 }
 
 .icon.icon--e-invoice {
