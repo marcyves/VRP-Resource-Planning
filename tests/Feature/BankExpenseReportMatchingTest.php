@@ -150,6 +150,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertTrue($candidates['expenses']->isEmpty());
         $this->assertTrue($candidates['expense_reports']->isEmpty());
         $this->assertTrue($candidates['expense_categories']->isEmpty());
+        $this->assertTrue($candidates['expense_category_groups']->isEmpty());
     }
 
     public function test_matching_expense_report_reimbursement_does_not_point_individual_lines(): void
@@ -424,6 +425,8 @@ class BankExpenseReportMatchingTest extends TestCase
         );
         $this->assertStringNotContainsString('Catégorie Transport', $html);
         $this->assertStringNotContainsString('Catégorie Restaurant', $html);
+        $this->assertStringContainsString('<optgroup label="Catégories">', $html);
+        $this->assertStringNotContainsString('<optgroup label="Sans dossier">', $html);
         $this->assertStringContainsString('expense_category:'.$telecom->id, $html);
         $this->assertMatchesRegularExpression(
             '/<option value="expense_category:'.$telecom->id.'"[^>]*>\s*Télécom\s*<\/option>/',
@@ -550,6 +553,13 @@ class BankExpenseReportMatchingTest extends TestCase
             '/<option value="expense_category:'.$unused->id.'"[^>]*>\s*Carburant\s*<\/option>/',
             $html
         );
+        $this->assertStringContainsString('<optgroup label="Déplacements">', $html);
+        $this->assertMatchesRegularExpression(
+            '/<optgroup label="Déplacements">.*?expense_category:'.$transport->id.'.*?expense_category:'.$unused->id.'.*?<\/optgroup>/s',
+            $html
+        );
+        $this->assertStringNotContainsString('<optgroup label="Catégories">', $html);
+        $this->assertStringNotContainsString('Catégorie Carburant', $html);
         $this->assertLessThan(
             strpos($html, 'expense_category:'.$unused->id),
             strpos($html, 'expense_category:'.$transport->id)

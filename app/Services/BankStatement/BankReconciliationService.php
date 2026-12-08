@@ -104,15 +104,19 @@ class BankReconciliationService
                 'expenses' => collect(),
                 'expense_reports' => collect(),
                 'expense_categories' => collect(),
+                'expense_category_groups' => collect(),
             ];
         }
+
+        $categories = $this->expenseCategoryCandidates($companyId);
 
         return [
             'invoices' => collect(),
             'invoice_groups' => collect(),
             'expenses' => $this->expenseCandidates($companyId, $amount, $date, $tolerance, $windowDays),
             'expense_reports' => $this->expenseReportCandidates($companyId, $amount, $date, $tolerance, $windowDays),
-            'expense_categories' => $this->expenseCategoryCandidates($companyId),
+            'expense_categories' => $categories,
+            'expense_category_groups' => ExpenseCategory::groupedForMatchSelect($categories),
         ];
     }
 
@@ -563,6 +567,6 @@ class BankReconciliationService
      */
     private function expenseCategoryCandidates(int $companyId): Collection
     {
-        return ExpenseCategory::orderedForCompany($companyId);
+        return ExpenseCategory::orderedForCompany($companyId)->load('folder');
     }
 }

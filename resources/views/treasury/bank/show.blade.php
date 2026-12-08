@@ -192,7 +192,7 @@
                                         @endif
                                     @endif
                                     @if (! $line->isReconciled())
-                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect()]; @endphp
+                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect(), 'expense_category_groups' => collect()]; @endphp
                                         <form action="{{ route('treasury.bank.imports.match', [$import, $line]) }}" method="post" class="bank-match-form">
                                             @csrf
                                             <select name="match_ref" class="form-input bank-match-form__select" required>
@@ -242,14 +242,16 @@
                                                         @endforeach
                                                     </optgroup>
                                                 @endif
-                                                @if ($line->isDebit() && ($candidates['expense_categories'] ?? collect())->isNotEmpty())
-                                                    <optgroup label="{{ __('messages.expense_categories') }}">
-                                                        @foreach ($candidates['expense_categories'] as $category)
-                                                            <option value="expense_category:{{ $category->id }}">
-                                                                {{ $category->name }}
-                                                            </option>
-                                                        @endforeach
-                                                    </optgroup>
+                                                @if ($line->isDebit() && ($candidates['expense_category_groups'] ?? collect())->isNotEmpty())
+                                                    @foreach ($candidates['expense_category_groups'] as $group)
+                                                        <optgroup label="{{ $group['label'] }}">
+                                                            @foreach ($group['categories'] as $category)
+                                                                <option value="expense_category:{{ $category->id }}">
+                                                                    {{ $category->name }}
+                                                                </option>
+                                                            @endforeach
+                                                        </optgroup>
+                                                    @endforeach
                                                 @endif
                                             </select>
                                             <x-button-primary type="submit" class="btn--compact">{{ __('messages.match') }}</x-button-primary>
