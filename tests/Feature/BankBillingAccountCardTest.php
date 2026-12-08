@@ -33,6 +33,9 @@ class BankBillingAccountCardTest extends TestCase
             ->assertSee(route('treasury.bank.accounts.make-billing', $other), false)
             ->assertDontSee('id="bank-billing-panel"', false)
             ->assertDontSee('id="billing_bank_account_id"', false)
+            ->assertDontSee('id="bank-account-panel"', false)
+            ->assertDontSee('id="bank-import-panel"', false)
+            ->assertSee('bank-account-card--add', false)
             ->getContent();
 
         $this->assertStringContainsString('Faire de ce compte un compte de facturation', $html);

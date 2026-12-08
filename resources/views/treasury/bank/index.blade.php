@@ -50,6 +50,92 @@
                 </form>
             </dialog>
         @endforeach
+
+        @if ($selectedBank)
+            @php
+                $accountFormOpen = old('account_form') === 'create'
+                    && (int) old('bank_id') === $selectedBank->id;
+            @endphp
+            <dialog
+                id="bank-account-add-dialog"
+                class="bank-dialog bank-dialog--account"
+                x-data
+                x-init="if ({{ $accountFormOpen ? 'true' : 'false' }}) $el.showModal()"
+            >
+                <form action="{{ route('treasury.bank.accounts.store') }}" method="post" class="profile-modal-form nice-form">
+                    @csrf
+                    <input type="hidden" name="bank_id" value="{{ $selectedBank->id }}" />
+                    <input type="hidden" name="account_form" value="create" />
+                    <h2 class="modal-title">{{ __('messages.bank_account_add') }}</h2>
+                    <div class="bank-dialog__body">
+                    <div class="form-group">
+                        <x-input-label for="account_number">{{ __('messages.bank_account_number') }}</x-input-label>
+                        <x-text-input id="account_number" name="account_number" type="text" value="{{ old('account_number') }}" required />
+                        <x-input-error :messages="$errors->get('account_number')" />
+                    </div>
+                    <div class="form-group">
+                        <x-input-label for="account_label">{{ __('messages.bank_account_label') }}</x-input-label>
+                        <x-text-input id="account_label" name="label" type="text" value="{{ old('label') }}" />
+                        <x-input-error :messages="$errors->get('label')" />
+                    </div>
+                    <div class="treasury-balance-form__fields">
+                        <div class="form-group">
+                            <x-input-label for="account_opening_date">{{ __('messages.opening_balance') }}</x-input-label>
+                            <x-text-input type="date" name="opening_date" id="account_opening_date" value="{{ old('opening_date') }}" />
+                            <x-input-error :messages="$errors->get('opening_date')" />
+                        </div>
+                        <div class="form-group">
+                            <x-input-label for="account_opening_amount" class="sr-only">{{ __('messages.amount') }}</x-input-label>
+                            <x-text-input class="treasury-balance-input--amount" type="number" step="0.01" name="opening_amount" id="account_opening_amount" value="{{ old('opening_amount') }}" placeholder="0" />
+                            <x-input-error :messages="$errors->get('opening_amount')" />
+                        </div>
+                    </div>
+                    <p class="form-hint">{{ __('messages.bank_account_billing_fields') }}</p>
+                    <div class="form-group">
+                        <x-input-label for="iban_holder">{{ __('messages.account_holder') }}</x-input-label>
+                        <x-text-input id="iban_holder" name="iban_holder" type="text" value="{{ old('iban_holder') }}" />
+                        <x-input-error :messages="$errors->get('iban_holder')" />
+                    </div>
+                    <div class="bank-rib-fields">
+                        <div class="form-group">
+                            <x-input-label for="rib_bank_code">{{ __('messages.bank_code') }}</x-input-label>
+                            <x-text-input id="rib_bank_code" name="rib_bank_code" type="text" value="{{ old('rib_bank_code') }}" />
+                            <x-input-error :messages="$errors->get('rib_bank_code')" />
+                        </div>
+                        <div class="form-group">
+                            <x-input-label for="rib_branch_code">{{ __('messages.branch_code') }}</x-input-label>
+                            <x-text-input id="rib_branch_code" name="rib_branch_code" type="text" value="{{ old('rib_branch_code') }}" />
+                            <x-input-error :messages="$errors->get('rib_branch_code')" />
+                        </div>
+                        <div class="form-group">
+                            <x-input-label for="rib_account_number">{{ __('messages.rib_account_number') }}</x-input-label>
+                            <x-text-input id="rib_account_number" name="rib_account_number" type="text" value="{{ old('rib_account_number') }}" />
+                            <x-input-error :messages="$errors->get('rib_account_number')" />
+                        </div>
+                        <div class="form-group">
+                            <x-input-label for="rib_key">{{ __('messages.key') }}</x-input-label>
+                            <x-text-input id="rib_key" name="rib_key" type="text" value="{{ old('rib_key') }}" />
+                            <x-input-error :messages="$errors->get('rib_key')" />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <x-input-label for="iban">{{ __('messages.iban_code') }}</x-input-label>
+                        <x-text-input id="iban" name="iban" type="text" value="{{ old('iban') }}" />
+                        <x-input-error :messages="$errors->get('iban')" />
+                    </div>
+                    <div class="form-group">
+                        <x-input-label for="bic">{{ __('messages.bic_code') }}</x-input-label>
+                        <x-text-input id="bic" name="bic" type="text" value="{{ old('bic') }}" />
+                        <x-input-error :messages="$errors->get('bic')" />
+                    </div>
+                    </div>
+                    <div class="form-actions">
+                        <x-button-secondary type="button" class="bank-dialog__close">{{ __('messages.cancel') }}</x-button-secondary>
+                        <x-button-primary>{{ __('messages.bank_account_add') }}</x-button-primary>
+                    </div>
+                </form>
+            </dialog>
+        @endif
     @endif
 
     <section class="bank-cards-section">
@@ -112,7 +198,7 @@
                 <h3>{{ $selectedBank->name }} — {{ __('messages.bank_accounts') }}</h3>
             </header>
 
-            @if ($selectedBank->accounts->isEmpty())
+            @if ($selectedBank->accounts->isEmpty() && Auth::user()->getMode() != 'Edit')
                 <p class="form-hint">{{ __('messages.bank_no_accounts') }}</p>
             @else
                 <div class="bank-account-cards-grid">
@@ -167,6 +253,53 @@
                                 </form>
                             @endif
                             @if (Auth::user()->getMode() == 'Edit')
+                                @php
+                                    $importOpen = $errors->has('statement_file')
+                                        && (int) old('bank_account_id') === $account->id;
+                                @endphp
+                                <div
+                                    class="bank-account-edit bank-account-card__edit bank-account-card__import"
+                                    x-data="{ open: {{ $importOpen ? 'true' : 'false' }} }"
+                                >
+                                    <button
+                                        type="button"
+                                        class="bank-account-card__import-toggle"
+                                        x-on:click="open = !open"
+                                        x-bind:aria-expanded="open.toString()"
+                                    >
+                                        <span class="bank-account-card__import-icon" aria-hidden="true">
+                                            <x-rune-icon name="import" :size="16" />
+                                        </span>
+                                        {{ __('messages.bank_import_title') }}
+                                    </button>
+                                    <form
+                                        x-show="open"
+                                        x-cloak
+                                        action="{{ route('treasury.bank.import') }}"
+                                        method="post"
+                                        enctype="multipart/form-data"
+                                        class="bank-account-card__import-form nice-form nice-form--embedded"
+                                    >
+                                        @csrf
+                                        <input type="hidden" name="bank_account_id" value="{{ $account->id }}" />
+                                        <p class="form-hint">{{ __('messages.bank_import_help') }}</p>
+                                        <div class="form-group">
+                                            <x-input-label :for="'statement_file_'.$account->id" class="sr-only">{{ __('messages.bank_statement_file') }}</x-input-label>
+                                            <input
+                                                type="file"
+                                                name="statement_file"
+                                                id="statement_file_{{ $account->id }}"
+                                                class="form-input"
+                                                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                                required
+                                            />
+                                            @if ($importOpen)
+                                                <x-input-error :messages="$errors->get('statement_file')" />
+                                            @endif
+                                        </div>
+                                        <x-button-primary type="submit" class="btn--compact">{{ __('messages.bank_import_action') }}</x-button-primary>
+                                    </form>
+                                </div>
                                 <details class="bank-account-edit bank-account-card__edit">
                                     <summary>{{ __('messages.bank_account_edit_opening') }}</summary>
                                     <form action="{{ route('treasury.bank.accounts.update', $account) }}" method="post" class="nice-form nice-form--embedded">
@@ -230,131 +363,24 @@
                             @endif
                         </article>
                     @endforeach
+                    @if (Auth::user()->getMode() == 'Edit')
+                        <article class="bank-account-card bank-account-card--add">
+                            <button
+                                type="button"
+                                class="bank-account-card__add"
+                                aria-label="{{ __('messages.bank_account_add') }}"
+                                title="{{ __('messages.bank_account_add') }}"
+                                data-bank-dialog-open="bank-account-add-dialog"
+                            >
+                                <span class="icon icon--add" aria-hidden="true">
+                                    <x-rune-icon name="add" :size="20" />
+                                </span>
+                            </button>
+                        </article>
+                    @endif
                 </div>
             @endif
         </section>
-
-        @if (Auth::user()->getMode() == 'Edit')
-            @php
-                $accountFormOpen = (int) old('bank_id') === $selectedBank->id
-                    || $errors->has('account_number')
-                    || $errors->has('label')
-                    || $errors->has('opening_date')
-                    || $errors->has('opening_amount');
-            @endphp
-            <section class="school-panel" x-data="{ open: {{ $accountFormOpen ? 'true' : 'false' }} }">
-                <div class="school-panel__box">
-                    <header class="school-panel__header">
-                        <h3 class="school-panel__title">{{ __('messages.bank_account_add') }}</h3>
-                        <x-panel-toggle controls="bank-account-panel" />
-                    </header>
-                    <div id="bank-account-panel" x-show="open" x-transition class="bank-setup">
-                        <form action="{{ route('treasury.bank.accounts.store') }}" method="post" class="bank-setup__form nice-form nice-form--embedded">
-                            @csrf
-                            <input type="hidden" name="bank_id" value="{{ $selectedBank->id }}" />
-                            <div class="form-group">
-                                <x-input-label for="account_number">{{ __('messages.bank_account_number') }}</x-input-label>
-                                <x-text-input id="account_number" name="account_number" type="text" value="{{ old('account_number') }}" required />
-                                <x-input-error :messages="$errors->get('account_number')" />
-                            </div>
-                            <div class="form-group">
-                                <x-input-label for="account_label">{{ __('messages.bank_account_label') }}</x-input-label>
-                                <x-text-input id="account_label" name="label" type="text" value="{{ old('label') }}" />
-                                <x-input-error :messages="$errors->get('label')" />
-                            </div>
-                            <div class="treasury-balance-form__fields">
-                                <div class="form-group">
-                                    <x-input-label for="account_opening_date">{{ __('messages.opening_balance') }}</x-input-label>
-                                    <x-text-input type="date" name="opening_date" id="account_opening_date" value="{{ old('opening_date') }}" />
-                                    <x-input-error :messages="$errors->get('opening_date')" />
-                                </div>
-                                <div class="form-group">
-                                    <x-input-label for="account_opening_amount" class="sr-only">{{ __('messages.amount') }}</x-input-label>
-                                    <x-text-input class="treasury-balance-input--amount" type="number" step="0.01" name="opening_amount" id="account_opening_amount" value="{{ old('opening_amount') }}" placeholder="0" />
-                                    <x-input-error :messages="$errors->get('opening_amount')" />
-                                </div>
-                            </div>
-                            <p class="form-hint">{{ __('messages.bank_account_billing_fields') }}</p>
-                            <div class="form-group">
-                                <x-input-label for="iban_holder">{{ __('messages.account_holder') }}</x-input-label>
-                                <x-text-input id="iban_holder" name="iban_holder" type="text" value="{{ old('iban_holder') }}" />
-                                <x-input-error :messages="$errors->get('iban_holder')" />
-                            </div>
-                            <div class="bank-rib-fields">
-                                <div class="form-group">
-                                    <x-input-label for="rib_bank_code">{{ __('messages.bank_code') }}</x-input-label>
-                                    <x-text-input id="rib_bank_code" name="rib_bank_code" type="text" value="{{ old('rib_bank_code') }}" />
-                                    <x-input-error :messages="$errors->get('rib_bank_code')" />
-                                </div>
-                                <div class="form-group">
-                                    <x-input-label for="rib_branch_code">{{ __('messages.branch_code') }}</x-input-label>
-                                    <x-text-input id="rib_branch_code" name="rib_branch_code" type="text" value="{{ old('rib_branch_code') }}" />
-                                    <x-input-error :messages="$errors->get('rib_branch_code')" />
-                                </div>
-                                <div class="form-group">
-                                    <x-input-label for="rib_account_number">{{ __('messages.rib_account_number') }}</x-input-label>
-                                    <x-text-input id="rib_account_number" name="rib_account_number" type="text" value="{{ old('rib_account_number') }}" />
-                                    <x-input-error :messages="$errors->get('rib_account_number')" />
-                                </div>
-                                <div class="form-group">
-                                    <x-input-label for="rib_key">{{ __('messages.key') }}</x-input-label>
-                                    <x-text-input id="rib_key" name="rib_key" type="text" value="{{ old('rib_key') }}" />
-                                    <x-input-error :messages="$errors->get('rib_key')" />
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <x-input-label for="iban">{{ __('messages.iban_code') }}</x-input-label>
-                                <x-text-input id="iban" name="iban" type="text" value="{{ old('iban') }}" />
-                                <x-input-error :messages="$errors->get('iban')" />
-                            </div>
-                            <div class="form-group">
-                                <x-input-label for="bic">{{ __('messages.bic_code') }}</x-input-label>
-                                <x-text-input id="bic" name="bic" type="text" value="{{ old('bic') }}" />
-                                <x-input-error :messages="$errors->get('bic')" />
-                            </div>
-                            <div class="form-actions">
-                                <x-button-primary class="btn--compact">{{ __('messages.bank_account_add') }}</x-button-primary>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </section>
-
-            <section class="school-panel" x-data="{ open: true }">
-                <div class="school-panel__box">
-                    <header class="school-panel__header">
-                        <h3 class="school-panel__title">{{ __('messages.bank_import_title') }}</h3>
-                        <x-panel-toggle controls="bank-import-panel" />
-                    </header>
-                    <div id="bank-import-panel" x-show="open" x-transition>
-                        <p class="form-hint">{{ __('messages.bank_import_help') }}</p>
-                        @if ($selectedBank->accounts->isNotEmpty())
-                            <form action="{{ route('treasury.bank.import') }}" method="post" enctype="multipart/form-data" class="bank-import-form nice-form nice-form--embedded">
-                                @csrf
-                                <div class="form-group">
-                                    <x-input-label for="bank_account_id">{{ __('messages.bank_select_account') }}</x-input-label>
-                                    <select name="bank_account_id" id="bank_account_id" class="form-input" required>
-                                        @foreach ($selectedBank->accounts as $account)
-                                            <option value="{{ $account->id }}">{{ $account->displayName() }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <x-input-label for="statement_file">{{ __('messages.bank_statement_file') }}</x-input-label>
-                                    <input type="file" name="statement_file" id="statement_file" class="form-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
-                                    <x-input-error :messages="$errors->get('statement_file')" />
-                                </div>
-                                <div class="form-actions">
-                                    <x-button-primary>{{ __('messages.bank_import_action') }}</x-button-primary>
-                                </div>
-                            </form>
-                        @else
-                            <p class="treasury-empty"><x-empty-state icon="banknote">{{ __('messages.bank_account_required') }}</x-empty-state></p>
-                        @endif
-                    </div>
-                </div>
-            </section>
-        @endif
     @elseif ($banks->isNotEmpty())
         <p class="treasury-empty"><x-empty-state icon="banknote">{{ __('messages.bank_select_prompt') }}</x-empty-state></p>
     @endif
