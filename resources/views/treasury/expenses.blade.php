@@ -3,8 +3,6 @@
         <h2>{{ __('messages.expenses') }} @if($current_year !== 'all'){{ $year }}@endif</h2>
     </x-slot>
 
-    <x-expense-module-tabs active="reports" />
-
     <section class="page-toolbar">
         <x-year-filter />
         @if(Auth::user()->getMode() == "Edit")

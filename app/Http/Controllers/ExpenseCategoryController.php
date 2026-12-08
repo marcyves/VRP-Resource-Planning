@@ -21,13 +21,17 @@ class ExpenseCategoryController extends Controller
         $year = $current_year === 'all' ? null : (int) $current_year;
 
         $folders = ExpenseCategoryFolder::where('company_id', $companyId)
-            ->with(['categories' => fn ($query) => $query->orderBy('sort_order')->orderBy('name')])
+            ->with(['categories' => fn ($query) => $query
+                ->orderBy('is_credit')
+                ->orderBy('sort_order')
+                ->orderBy('name')])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         $unfiledCategories = ExpenseCategory::where('company_id', $companyId)
             ->whereNull('folder_id')
+            ->orderBy('is_credit')
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -67,15 +71,26 @@ class ExpenseCategoryController extends Controller
 
         $categoryTotalTtc = $totalsByName->sum('amount_ttc');
 
-        $yearNames = collect($catalogNames)
+        $kindByName = ExpenseCategory::where('company_id', $companyId)
+            ->pluck('is_credit', 'name');
+
+        $catalogCategories = $folders
+            ->flatMap(fn (ExpenseCategoryFolder $folder) => $folder->categories)
+            ->concat($unfiledCategories);
+        $debitNames = $catalogCategories
+            ->filter(fn (ExpenseCategory $category) => $category->isDebit())
+            ->pluck('name')
             ->concat($orphanTotals->pluck('name'))
             ->when(
                 $uncategorizedTotals['count'] > 0,
                 fn (Collection $names) => $names->push('')
             );
-        $yearMatrix = $ledgerService->yearMatrix($movementsByName, $yearNames, $year);
-        $kindByName = ExpenseCategory::where('company_id', $companyId)
-            ->pluck('is_credit', 'name');
+        $creditNames = $catalogCategories
+            ->filter(fn (ExpenseCategory $category) => $category->isCredit())
+            ->pluck('name');
+        $yearNames = $debitNames->concat($creditNames);
+        $yearMatrix = $ledgerService->yearMatrix($movementsByName, $yearNames, $year, $kindByName);
+        $invoiceYearRow = $ledgerService->invoiceYearRow($companyId, $year);
 
         return view('treasury.expense-categories', compact(
             'current_year',
@@ -92,7 +107,7 @@ class ExpenseCategoryController extends Controller
             'showUnfiledGroup',
             'categoryTotalTtc',
             'yearMatrix',
-            'kindByName',
+            'invoiceYearRow',
         ));
     }
 
@@ -113,7 +128,7 @@ class ExpenseCategoryController extends Controller
 
         session()->flash('success', __('messages.expense_category_created'));
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function update(Request $request, ExpenseCategory $category)
@@ -145,7 +160,7 @@ class ExpenseCategoryController extends Controller
 
         session()->flash('success', __('messages.expense_category_updated'));
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function destroy(ExpenseCategory $category)
@@ -155,14 +170,14 @@ class ExpenseCategoryController extends Controller
         if ($category->bankReconciliations()->exists()) {
             session()->flash('danger', __('messages.expense_category_delete_has_matches'));
 
-            return redirect()->route('treasury.expenses.categories');
+            return redirect()->route('treasury.categories');
         }
 
         $category->delete();
 
         session()->flash('success', __('messages.expense_category_deleted'));
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function move(Request $request, ExpenseCategory $category)
@@ -175,7 +190,7 @@ class ExpenseCategoryController extends Controller
 
         $category->move($validated['direction']);
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function storeFolder(Request $request)
@@ -191,7 +206,7 @@ class ExpenseCategoryController extends Controller
 
         session()->flash('success', __('messages.expense_category_folder_created'));
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function updateFolder(Request $request, ExpenseCategoryFolder $folder)
@@ -204,7 +219,7 @@ class ExpenseCategoryController extends Controller
 
         session()->flash('success', __('messages.expense_category_folder_updated'));
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function destroyFolder(ExpenseCategoryFolder $folder)
@@ -224,7 +239,7 @@ class ExpenseCategoryController extends Controller
 
         session()->flash('success', __('messages.expense_category_folder_deleted'));
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     public function moveFolder(Request $request, ExpenseCategoryFolder $folder)
@@ -237,7 +252,7 @@ class ExpenseCategoryController extends Controller
 
         $folder->move($validated['direction']);
 
-        return redirect()->route('treasury.expenses.categories');
+        return redirect()->route('treasury.categories');
     }
 
     /**

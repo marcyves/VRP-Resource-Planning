@@ -749,6 +749,18 @@ main form.treasury-balance-form--inline .btn {
     padding: 0;
 }
 
+.category-catalog__kind-break {
+    list-style: none;
+    height: 0;
+    margin: var(--spacing-2) var(--spacing-4) 0;
+    padding: 0;
+    border-top: 1px dashed var(--border-subtle);
+}
+
+.category-catalog__kind-break + .category-catalog__item .category-catalog__row {
+    padding-top: var(--spacing-4);
+}
+
 .category-catalog__item + .category-catalog__item {
     border-top: 1px solid var(--border-subtle);
 }
@@ -850,6 +862,23 @@ main form.treasury-balance-form--inline .btn {
 
 .category-year-table tbody tr:nth-child(even) th {
     background: var(--surface-table-stripe);
+}
+
+.category-year-table tbody tr[data-year-kind="invoices"] th,
+.category-year-table tbody tr[data-year-kind="invoices"] td {
+    background: var(--surface-container-low);
+    font-weight: 700;
+}
+
+.category-year-table tbody tr[data-year-kind="invoices"] th:first-child {
+    background: var(--surface-container-low);
+}
+
+.category-year-table__kind-break td {
+    padding: 0.35rem 0;
+    border: none;
+    background: transparent;
+    box-shadow: inset 0 1px 0 var(--border-subtle);
 }
 
 .category-year-table tfoot th,

@@ -12,6 +12,8 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseCategoryFolder;
 use App\Models\ExpenseReport;
+use App\Models\Invoice;
+use App\Models\School;
 use App\Models\Status;
 use App\Models\User;
 use App\Services\BankStatement\BankReconciliationService;
@@ -37,7 +39,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee(__('messages.total'), false)
             ->assertDontSee(__('messages.expense_category_catalog'), false)
@@ -57,6 +59,164 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertSee(__('messages.expense_category_is_credit'), false)
             ->assertSee('data-category-dialog-open="category-add-dialog"', false)
             ->assertSee('var(--rune-duotone-primary, #00236f)', false);
+    }
+
+    public function test_categories_live_under_invoices_tabs_not_expenses(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->get('/treasury/expenses/categories')
+            ->assertRedirect(route('treasury.categories'));
+
+        $categoryHtml = $this->actingAs($admin)
+            ->get(route('treasury.categories'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertModuleTabOrder($categoryHtml);
+        $this->assertSidebarHighlightsInvoices($categoryHtml);
+
+        $invoiceHtml = $this->actingAs($admin)
+            ->get(route('treasury.invoices.index'))
+            ->assertOk()
+            ->assertSee(route('treasury.categories'), false)
+            ->assertSee(__('messages.expense_categories'), false)
+            ->getContent();
+        $this->assertModuleTabOrder($invoiceHtml);
+
+        $summaryHtml = $this->actingAs($admin)
+            ->get(route('treasury.index'))
+            ->assertOk()
+            ->assertSee(route('treasury.categories'), false)
+            ->getContent();
+        $this->assertModuleTabOrder($summaryHtml);
+
+        $expenseHtml = $this->actingAs($admin)
+            ->get(route('treasury.expenses.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringNotContainsString('class="module-tabs"', $expenseHtml);
+        $this->assertStringNotContainsString(route('treasury.categories'), $expenseHtml);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<nav class="module-tabs"[^>]*>.*?'.preg_quote(__('messages.expense_categories'), '/').'/s',
+            $expenseHtml
+        );
+    }
+
+    public function test_catalog_and_year_list_debit_before_credit_and_show_invoice_totals(): void
+    {
+        $admin = $this->makeAdmin();
+        $folder = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Banque',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $folder->id,
+            'name' => 'Virements clients',
+            'is_credit' => true,
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $folder->id,
+            'name' => 'Péage',
+            'sort_order' => 1,
+        ]);
+        $this->makeReportExpense($admin, 4, 18.40, 'Péage');
+
+        $school = School::query()->create([
+            'name' => 'Client Factures',
+            'code' => 'CFA',
+            'company_id' => $admin->company_id,
+        ]);
+        Invoice::create([
+            'id' => 'CAT001',
+            'description' => 'Presta mars',
+            'bill_date' => '2026-03-10',
+            'amount' => 120,
+            'company_id' => $admin->company_id,
+            'school_id' => $school->id,
+        ]);
+        Invoice::create([
+            'id' => 'CAT002',
+            'description' => 'Presta juin',
+            'bill_date' => '2026-06-02',
+            'amount' => 240,
+            'company_id' => $admin->company_id,
+            'school_id' => $school->id,
+        ]);
+        Invoice::create([
+            'id' => 'CAT003',
+            'description' => 'Ancienne',
+            'bill_date' => '2025-03-01',
+            'amount' => 999,
+            'company_id' => $admin->company_id,
+            'school_id' => $school->id,
+        ]);
+
+        $other = $this->makeAdmin();
+        $foreignSchool = School::query()->create([
+            'name' => 'Autre',
+            'code' => 'AUT',
+            'company_id' => $other->company_id,
+        ]);
+        Invoice::create([
+            'id' => 'OTH001',
+            'description' => 'Étranger',
+            'bill_date' => '2026-03-15',
+            'amount' => 480,
+            'company_id' => $other->company_id,
+            'school_id' => $foreignSchool->id,
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.categories'))
+            ->assertOk()
+            ->assertSee('data-category-kind-group="credit"', false)
+            ->assertSee('data-year-kind="invoices"', false)
+            ->assertSee('data-year-row="invoices"', false)
+            ->getContent();
+
+        $catalogPeage = strpos($html, 'data-category-toggle="category:Péage"');
+        $catalogCredit = strpos($html, 'data-category-toggle="category:Virements clients"');
+        $this->assertNotFalse($catalogPeage);
+        $this->assertNotFalse($catalogCredit);
+        $this->assertTrue($catalogPeage < $catalogCredit, 'Debit catalog rows must come before credit.');
+        $this->assertTrue($catalogPeage < strpos($html, 'data-category-kind-group="credit"'));
+
+        $yearPeage = strpos($html, 'data-year-row="category:Péage"');
+        $yearCredit = strpos($html, 'data-year-row="category:Virements clients"');
+        $yearInvoices = strpos($html, 'data-year-row="invoices"');
+        $this->assertNotFalse($yearPeage);
+        $this->assertNotFalse($yearCredit);
+        $this->assertNotFalse($yearInvoices);
+        $this->assertTrue($yearPeage < $yearCredit && $yearCredit < $yearInvoices);
+
+        $this->assertYearCell($html, 'category:Péage', 4, 18.40);
+        $this->assertYearCell($html, 'invoices', 3, 120.00);
+        $this->assertYearCell($html, 'invoices', 6, 240.00);
+        $this->assertYearCell($html, 'invoices', 4, 0.00);
+        $this->assertYearMonthTotal($html, 4, 18.40);
+        $this->assertYearMonthTotal($html, 3, 0.00);
+        $this->assertSame(1, preg_match(
+            '/data-year-row-total="invoices"[^>]*>\s*'.preg_quote('360.00€', '/').'/',
+            $html
+        ));
+        $this->assertStringNotContainsString('999.00€', $html);
+        $this->assertStringNotContainsString('480.00€', $html);
+        $this->assertSame(1, preg_match(
+            '/data-year-kind="invoices"[^>]*>\s*<th scope="row">\s*'.preg_quote(__('messages.invoices'), '/').'/',
+            $html
+        ));
+        $this->assertSame(0, preg_match(
+            '/data-year-kind="invoices".*?data-category-kind="credit"/s',
+            $html
+        ));
     }
 
     public function test_catalog_shows_folder_and_category_totals_instead_of_a_totals_section(): void
@@ -120,7 +280,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $html = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertDontSee(__('messages.expense_category_totals'), false)
             ->assertDontSee('id="expense-categories"', false)
@@ -167,7 +327,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $before = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->getContent();
 
@@ -187,7 +347,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $after = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->getContent();
 
@@ -226,7 +386,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $html = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->getContent();
 
@@ -242,10 +402,10 @@ class ExpenseCategoryCatalogTest extends TestCase
         $other = $this->makeAdmin();
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.categories.store'), [
+            ->post(route('treasury.categories.store'), [
                 'name' => 'Péage',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertDatabaseHas('expense_categories', [
             'company_id' => $admin->company_id,
@@ -272,12 +432,12 @@ class ExpenseCategoryCatalogTest extends TestCase
         ExpenseCategory::rememberForCompany($admin->company_id, 'Restaurant');
 
         $this->actingAs($admin)
-            ->from(route('treasury.expenses.categories'))
-            ->post(route('treasury.expenses.categories.store'), [
+            ->from(route('treasury.categories'))
+            ->post(route('treasury.categories.store'), [
                 'name' => 'restaurant',
                 'category_form' => 'create',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'))
+            ->assertRedirect(route('treasury.categories'))
             ->assertSessionHasErrors('name');
 
         $this->assertEquals(1, ExpenseCategory::where('company_id', $admin->company_id)->count());
@@ -294,10 +454,10 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->makeReportExpense($admin, 1, 40, 'Restaurant');
 
         $this->actingAs($admin)
-            ->put(route('treasury.expenses.categories.update', $category), [
+            ->put(route('treasury.categories.update', $category), [
                 'name' => 'Restauration',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertSame('Restauration', $category->fresh()->name);
         $this->assertSame('Restauration', Expense::where('company_id', $admin->company_id)->value('category'));
@@ -319,8 +479,8 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->makeReportExpense($admin, 1, 20, 'Divers');
 
         $this->actingAs($admin)
-            ->delete(route('treasury.expenses.categories.destroy', $unused))
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->delete(route('treasury.categories.destroy', $unused))
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertDatabaseMissing('expense_categories', ['id' => $unused->id]);
         $this->assertSame('Divers', Expense::where('company_id', $admin->company_id)->value('category'));
@@ -328,8 +488,8 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->makeBankMatch($admin, $matched);
 
         $this->actingAs($admin)
-            ->delete(route('treasury.expenses.categories.destroy', $matched))
-            ->assertRedirect(route('treasury.expenses.categories'))
+            ->delete(route('treasury.categories.destroy', $matched))
+            ->assertRedirect(route('treasury.categories'))
             ->assertSessionHas('danger');
 
         $this->assertDatabaseHas('expense_categories', ['id' => $matched->id]);
@@ -340,33 +500,33 @@ class ExpenseCategoryCatalogTest extends TestCase
         $admin = $this->makeAdmin();
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.category-folders.store'), [
+            ->post(route('treasury.category-folders.store'), [
                 'name' => 'Déplacements',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $folder = ExpenseCategoryFolder::where('company_id', $admin->company_id)->first();
         $this->assertNotNull($folder);
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.categories.store'), [
+            ->post(route('treasury.categories.store'), [
                 'name' => 'Péage',
                 'folder_id' => $folder->id,
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $category = ExpenseCategory::where('name', 'Péage')->first();
         $this->assertSame($folder->id, $category->folder_id);
 
         $this->actingAs($admin)
-            ->put(route('treasury.expenses.category-folders.update', $folder), [
+            ->put(route('treasury.category-folders.update', $folder), [
                 'name' => 'Transport',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->actingAs($admin)
-            ->delete(route('treasury.expenses.category-folders.destroy', $folder))
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->delete(route('treasury.category-folders.destroy', $folder))
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertDatabaseMissing('expense_category_folders', ['id' => $folder->id]);
         $this->assertNull($category->fresh()->folder_id);
@@ -394,17 +554,17 @@ class ExpenseCategoryCatalogTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.categories.move', $second), [
+            ->post(route('treasury.categories.move', $second), [
                 'direction' => 'up',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertSame(0, (int) $second->fresh()->sort_order);
         $this->assertSame(1, (int) $first->fresh()->sort_order);
         $this->assertSame(0, (int) $foreign->fresh()->sort_order);
 
         $this->actingAs($admin)
-            ->put(route('treasury.expenses.categories.update', $foreign), [
+            ->put(route('treasury.categories.update', $foreign), [
                 'name' => 'Intrus',
             ])
             ->assertForbidden();
@@ -421,10 +581,10 @@ class ExpenseCategoryCatalogTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.category-folders.move', $folderB), [
+            ->post(route('treasury.category-folders.move', $folderB), [
                 'direction' => 'up',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertSame(0, (int) $folderB->fresh()->sort_order);
         $this->assertSame(1, (int) $folderA->fresh()->sort_order);
@@ -510,10 +670,10 @@ class ExpenseCategoryCatalogTest extends TestCase
         );
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.category-folders.move', $food), [
+            ->post(route('treasury.category-folders.move', $food), [
                 'direction' => 'up',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $htmlAfter = $this->actingAs($admin)
             ->get(route('treasury.bank.imports.show', $import))
@@ -561,12 +721,12 @@ class ExpenseCategoryCatalogTest extends TestCase
         ExpenseCategory::rememberForCompany($admin->company_id, 'Restaurant');
 
         $this->actingAs($admin)
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee('id="category_is_credit"', false);
 
         $createHtml = $this->actingAs($admin)
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->getContent();
 
@@ -576,11 +736,11 @@ class ExpenseCategoryCatalogTest extends TestCase
         );
 
         $this->actingAs($admin)
-            ->post(route('treasury.expenses.categories.store'), [
+            ->post(route('treasury.categories.store'), [
                 'name' => 'Virements clients',
                 'is_credit' => '1',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $category = ExpenseCategory::where('company_id', $admin->company_id)->where('name', 'Virements clients')->first();
         $this->assertNotNull($category);
@@ -588,7 +748,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $html = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee('data-category-kind="credit"', false)
             ->assertSee(__('messages.credit'), false)
@@ -605,7 +765,7 @@ class ExpenseCategoryCatalogTest extends TestCase
         ));
         $this->assertStringNotContainsString('data-category-kind', $restaurantRow[1]);
         $this->assertSame(1, preg_match(
-            '/data-year-row="category:Restaurant">\s*<th scope="row">(.*?)<\/th>/s',
+            '/data-year-row="category:Restaurant"[^>]*>\s*<th scope="row">(.*?)<\/th>/s',
             $html,
             $restaurantYear
         ));
@@ -633,20 +793,20 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertFalse($category->isCredit());
 
         $this->actingAs($admin)
-            ->put(route('treasury.expenses.categories.update', $category), [
+            ->put(route('treasury.categories.update', $category), [
                 'name' => 'Loyer',
                 'is_credit' => '1',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertTrue($category->fresh()->isCredit());
 
         $this->actingAs($admin)
-            ->put(route('treasury.expenses.categories.update', $category), [
+            ->put(route('treasury.categories.update', $category), [
                 'name' => 'Loyer',
                 'is_credit' => '0',
             ])
-            ->assertRedirect(route('treasury.expenses.categories'));
+            ->assertRedirect(route('treasury.categories'));
 
         $this->assertFalse($category->fresh()->isCredit());
     }
@@ -791,23 +951,23 @@ class ExpenseCategoryCatalogTest extends TestCase
         ]);
 
         $this->actingAs($other)
-            ->put(route('treasury.expenses.categories.update', $category), ['name' => 'Volé'])
+            ->put(route('treasury.categories.update', $category), ['name' => 'Volé'])
             ->assertForbidden();
 
         $this->actingAs($other)
-            ->delete(route('treasury.expenses.categories.destroy', $category))
+            ->delete(route('treasury.categories.destroy', $category))
             ->assertForbidden();
 
         $this->actingAs($other)
-            ->post(route('treasury.expenses.categories.move', $category), ['direction' => 'up'])
+            ->post(route('treasury.categories.move', $category), ['direction' => 'up'])
             ->assertForbidden();
 
         $this->actingAs($other)
-            ->put(route('treasury.expenses.category-folders.update', $folder), ['name' => 'Volé'])
+            ->put(route('treasury.category-folders.update', $folder), ['name' => 'Volé'])
             ->assertForbidden();
 
         $this->actingAs($other)
-            ->delete(route('treasury.expenses.category-folders.destroy', $folder))
+            ->delete(route('treasury.category-folders.destroy', $folder))
             ->assertForbidden();
     }
 
@@ -852,7 +1012,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $html = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee('data-category-toggle="category:Péage"', false)
             ->assertSee('data-category-movements="category:Péage"', false)
@@ -936,7 +1096,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $html = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee('data-category-year-matrix', false)
             ->assertSee('data-year-month-totals', false)
@@ -1006,6 +1166,44 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $this->assertSame(1, preg_match($pattern, $html), "Missing header Total {$ttc}.");
         $this->assertStringNotContainsString(__('messages.expense_category_catalog'), $html);
+    }
+
+    private function assertModuleTabOrder(string $html): void
+    {
+        $this->assertSame(1, preg_match('/<nav class="module-tabs".*?<\/nav>/s', $html, $nav));
+        $tabs = $nav[0];
+        $invoices = strpos($tabs, 'href="'.e(route('treasury.invoices.index')).'"');
+        $summary = strpos($tabs, 'href="'.e(route('treasury.index')).'"');
+        $categories = strpos($tabs, 'href="'.e(route('treasury.categories')).'"');
+
+        $this->assertNotFalse($invoices);
+        $this->assertNotFalse($summary);
+        $this->assertNotFalse($categories);
+        $this->assertTrue(
+            $invoices < $summary && $summary < $categories,
+            'Factures, Synthèse, then Catégories.'
+        );
+        $this->assertStringContainsString(__('messages.invoices'), $tabs);
+        $this->assertStringContainsString(__('messages.summary'), $tabs);
+        $this->assertStringContainsString(__('messages.expense_categories'), $tabs);
+        $this->assertStringNotContainsString(__('messages.expense_reports'), $tabs);
+    }
+
+    private function assertSidebarHighlightsInvoices(string $html): void
+    {
+        $this->assertSame(1, preg_match(
+            '/<a[^>]*href="'.preg_quote(e(route('treasury.invoices.index')), '/').'"[^>]*>/',
+            $html,
+            $invoicesLink
+        ));
+        $this->assertStringContainsString('sidebar-link--active', $invoicesLink[0]);
+
+        $this->assertSame(1, preg_match(
+            '/<a[^>]*href="'.preg_quote(e(route('treasury.expenses.index')), '/').'"[^>]*>/',
+            $html,
+            $expensesLink
+        ));
+        $this->assertStringNotContainsString('sidebar-link--active', $expensesLink[0]);
     }
 
     private function makeAdmin(): User

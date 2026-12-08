@@ -11,7 +11,7 @@
         <h2>{{ __('messages.expense_categories') }} @if($current_year !== 'all'){{ $year }}@endif</h2>
     </x-slot>
 
-    <x-expense-module-tabs active="categories" />
+    <x-treasury-module-tabs active="categories" />
 
     <div class="category-page" x-data="{ view: 'catalog' }">
     <section class="page-toolbar">
@@ -59,7 +59,7 @@
 
     @if($editMode)
         <dialog id="category-add-dialog" class="category-dialog" @if($openCategoryCreate) open @endif>
-            <form action="{{ route('treasury.expenses.categories.store') }}" method="post" class="profile-modal-form nice-form">
+            <form action="{{ route('treasury.categories.store') }}" method="post" class="profile-modal-form nice-form">
                 @csrf
                 <input type="hidden" name="category_form" value="create" />
                 <h2 class="modal-title">{{ __('messages.expense_category_create') }}</h2>
@@ -87,7 +87,7 @@
         </dialog>
 
         <dialog id="folder-add-dialog" class="category-dialog" @if($openFolderCreate) open @endif>
-            <form action="{{ route('treasury.expenses.category-folders.store') }}" method="post" class="profile-modal-form nice-form">
+            <form action="{{ route('treasury.category-folders.store') }}" method="post" class="profile-modal-form nice-form">
                 @csrf
                 <input type="hidden" name="folder_form" value="create" />
                 <h2 class="modal-title">{{ __('messages.expense_category_folder_create') }}</h2>
@@ -105,7 +105,7 @@
 
         @foreach($folders as $folder)
             <dialog id="folder-edit-dialog-{{ $folder->id }}" class="category-dialog" @if($openFolderEditId === $folder->id) open @endif>
-                <form action="{{ route('treasury.expenses.category-folders.update', $folder) }}" method="post" class="profile-modal-form nice-form">
+                <form action="{{ route('treasury.category-folders.update', $folder) }}" method="post" class="profile-modal-form nice-form">
                     @csrf
                     @method('put')
                     <input type="hidden" name="folder_edit_id" value="{{ $folder->id }}" />
@@ -158,7 +158,7 @@
                             ])
                             @if($editMode)
                                 <div class="category-catalog__actions">
-                                    <form action="{{ route('treasury.expenses.category-folders.move', $folder) }}" method="post">
+                                    <form action="{{ route('treasury.category-folders.move', $folder) }}" method="post">
                                         @csrf
                                         <input type="hidden" name="direction" value="up" />
                                         <button
@@ -170,7 +170,7 @@
                                             <x-rune-icon name="arrow-up" :size="16" />
                                         </button>
                                     </form>
-                                    <form action="{{ route('treasury.expenses.category-folders.move', $folder) }}" method="post">
+                                    <form action="{{ route('treasury.category-folders.move', $folder) }}" method="post">
                                         @csrf
                                         <input type="hidden" name="direction" value="down" />
                                         <button
@@ -191,7 +191,7 @@
                                         <x-rune-icon name="edit" :size="18" />
                                     </button>
                                     <form
-                                        action="{{ route('treasury.expenses.category-folders.destroy', $folder) }}"
+                                        action="{{ route('treasury.category-folders.destroy', $folder) }}"
                                         method="post"
                                         onsubmit="return confirm(@js(__('messages.expense_category_folder_delete_confirm')));"
                                     >
@@ -206,15 +206,10 @@
                             <p class="category-catalog__empty">{{ __('messages.expense_category_folder_empty') }}</p>
                         @else
                             <ul class="category-catalog__children">
-                                @foreach($folder->categories as $category)
-                                    @include('treasury.partials.expense-category-row', [
-                                        'category' => $category,
-                                        'canMoveUp' => ! $loop->first,
-                                        'canMoveDown' => ! $loop->last,
-                                        'editMode' => $editMode,
-                                        'totals' => $totalsByName->get($category->name),
-                                    ])
-                                @endforeach
+                                @include('treasury.partials.expense-category-kind-lists', [
+                                    'categories' => $folder->categories,
+                                    'editMode' => $editMode,
+                                ])
                             </ul>
                         @endif
                     </li>
@@ -241,78 +236,11 @@
                             <p class="category-catalog__empty">{{ __('messages.expense_category_folder_empty') }}</p>
                         @else
                             <ul class="category-catalog__children">
-                                @foreach($unfiledCategories as $category)
-                                    @include('treasury.partials.expense-category-row', [
-                                        'category' => $category,
-                                        'canMoveUp' => ! $loop->first,
-                                        'canMoveDown' => ! $loop->last,
-                                        'editMode' => $editMode,
-                                        'totals' => $totalsByName->get($category->name),
-                                    ])
-                                @endforeach
-                                @foreach($orphanTotals as $orphan)
-                                    @php $orphanKey = 'category:'.$orphan['name']; @endphp
-                                    <li class="category-catalog__item category-catalog__item--orphan" x-data="{ open: false }">
-                                        <div
-                                            class="category-catalog__row category-catalog__row--clickable"
-                                            role="button"
-                                            tabindex="0"
-                                            data-category-toggle="{{ $orphanKey }}"
-                                            :aria-expanded="open.toString()"
-                                            @click="open = !open"
-                                            @keydown.enter.prevent="open = !open"
-                                            @keydown.space.prevent="open = !open"
-                                        >
-                                            <span class="category-catalog__disclosure" :class="{ 'is-open': open }" aria-hidden="true">
-                                                <x-rune-icon name="arrow-up" :size="14" />
-                                            </span>
-                                            <span class="category-catalog__icon" aria-hidden="true">
-                                                <x-rune-icon name="layers" :size="18" />
-                                            </span>
-                                            <span class="category-catalog__name">{{ $orphan['name'] }}</span>
-                                            @include('treasury.partials.expense-category-totals', [
-                                                'totals' => $orphan,
-                                                'totalsKey' => $orphanKey,
-                                            ])
-                                            <div class="category-catalog__actions" aria-hidden="true"></div>
-                                        </div>
-                                        @include('treasury.partials.expense-category-movements', [
-                                            'movementKey' => $orphanKey,
-                                            'movements' => $movementsByName->get($orphan['name'], collect()),
-                                        ])
-                                    </li>
-                                @endforeach
-                                @if($uncategorizedTotals['count'] > 0)
-                                    <li class="category-catalog__item category-catalog__item--uncategorized" x-data="{ open: false }">
-                                        <div
-                                            class="category-catalog__row category-catalog__row--clickable"
-                                            role="button"
-                                            tabindex="0"
-                                            data-category-toggle="category:uncategorized"
-                                            :aria-expanded="open.toString()"
-                                            @click="open = !open"
-                                            @keydown.enter.prevent="open = !open"
-                                            @keydown.space.prevent="open = !open"
-                                        >
-                                            <span class="category-catalog__disclosure" :class="{ 'is-open': open }" aria-hidden="true">
-                                                <x-rune-icon name="arrow-up" :size="14" />
-                                            </span>
-                                            <span class="category-catalog__icon" aria-hidden="true">
-                                                <x-rune-icon name="layers" :size="18" />
-                                            </span>
-                                            <span class="category-catalog__name">{{ __('messages.expense_uncategorized') }}</span>
-                                            @include('treasury.partials.expense-category-totals', [
-                                                'totals' => $uncategorizedTotals,
-                                                'totalsKey' => 'category:uncategorized',
-                                            ])
-                                            <div class="category-catalog__actions" aria-hidden="true"></div>
-                                        </div>
-                                        @include('treasury.partials.expense-category-movements', [
-                                            'movementKey' => 'category:uncategorized',
-                                            'movements' => $movementsByName->get('', collect()),
-                                        ])
-                                    </li>
-                                @endif
+                                @include('treasury.partials.expense-category-kind-lists', [
+                                    'categories' => $unfiledCategories,
+                                    'editMode' => $editMode,
+                                    'includeUnfiledExtras' => true,
+                                ])
                             </ul>
                         @endif
                     </li>

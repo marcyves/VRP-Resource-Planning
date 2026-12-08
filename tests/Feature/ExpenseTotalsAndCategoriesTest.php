@@ -45,8 +45,8 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
             ->assertOk()
             ->assertSee(__('messages.expense_report_annual_total'), false)
             ->assertSee('200.00€', false)
-            ->assertSee(route('treasury.expenses.categories'), false)
-            ->assertSee(__('messages.expense_categories'), false)
+            ->assertDontSee(route('treasury.categories'), false)
+            ->assertDontSee(__('messages.expense_categories'), false)
             ->assertDontSee('999.00€', false);
     }
 
@@ -173,7 +173,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
 
         $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
-            ->get(route('treasury.expenses.categories'))
+            ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee(__('messages.total'), false)
             ->assertDontSee(__('messages.expense_category_catalog'), false)

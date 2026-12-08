@@ -27,7 +27,7 @@
         ])
         @if($editMode)
             <div class="category-catalog__actions" @click.stop>
-                <form action="{{ route('treasury.expenses.categories.move', $category) }}" method="post">
+                <form action="{{ route('treasury.categories.move', $category) }}" method="post">
                     @csrf
                     <input type="hidden" name="direction" value="up" />
                     <button
@@ -39,7 +39,7 @@
                         <x-rune-icon name="arrow-up" :size="16" />
                     </button>
                 </form>
-                <form action="{{ route('treasury.expenses.categories.move', $category) }}" method="post">
+                <form action="{{ route('treasury.categories.move', $category) }}" method="post">
                     @csrf
                     <input type="hidden" name="direction" value="down" />
                     <button
@@ -60,7 +60,7 @@
                     <x-rune-icon name="edit" :size="18" />
                 </button>
                 <form
-                    action="{{ route('treasury.expenses.categories.destroy', $category) }}"
+                    action="{{ route('treasury.categories.destroy', $category) }}"
                     method="post"
                     onsubmit="return confirm(@js(__('messages.expense_category_delete_confirm')));"
                 >
