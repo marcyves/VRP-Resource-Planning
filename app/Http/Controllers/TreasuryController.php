@@ -474,7 +474,9 @@ class TreasuryController extends Controller
 
     private function companyCategoryNames(int $companyId)
     {
-        $catalog = ExpenseCategory::orderedForCompany($companyId)->pluck('name');
+        $catalog = ExpenseCategory::orderedForCompany($companyId)
+            ->reject(fn (ExpenseCategory $category) => $category->isCredit())
+            ->pluck('name');
 
         $used = Expense::where('company_id', $companyId)
             ->whereNotNull('category')

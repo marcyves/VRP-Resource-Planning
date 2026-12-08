@@ -15,10 +15,12 @@ class ExpenseCategory extends Model
         'company_id',
         'folder_id',
         'name',
+        'is_credit',
         'sort_order',
     ];
 
     protected $casts = [
+        'is_credit' => 'boolean',
         'sort_order' => 'integer',
     ];
 
@@ -35,6 +37,26 @@ class ExpenseCategory extends Model
     public function bankReconciliations(): MorphMany
     {
         return $this->morphMany(BankReconciliation::class, 'reconcilable');
+    }
+
+    public function isCredit(): bool
+    {
+        return (bool) $this->is_credit;
+    }
+
+    public function isDebit(): bool
+    {
+        return ! $this->isCredit();
+    }
+
+    public function kind(): string
+    {
+        return $this->isCredit() ? 'credit' : 'debit';
+    }
+
+    public function kindLabel(): string
+    {
+        return $this->isCredit() ? __('messages.credit') : __('messages.debit');
     }
 
     public function scopeOrdered(Builder $query): Builder
@@ -127,6 +149,7 @@ class ExpenseCategory extends Model
             'company_id' => $companyId,
             'folder_id' => null,
             'name' => $trimmed,
+            'is_credit' => false,
             'sort_order' => static::nextSortOrder($companyId, null),
         ]);
 

@@ -51,6 +51,9 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->assertSee('data-category-view="year"', false)
             ->assertDontSee(__('messages.expense_category_totals'), false)
             ->assertSee('Restaurant', false)
+            ->assertSee('data-category-kind="debit"', false)
+            ->assertSee(__('messages.debit'), false)
+            ->assertSee(__('messages.expense_category_is_credit'), false)
             ->assertSee('data-category-dialog-open="category-add-dialog"', false)
             ->assertSee('var(--rune-duotone-primary, #00236f)', false);
     }
@@ -247,6 +250,7 @@ class ExpenseCategoryCatalogTest extends TestCase
             'company_id' => $admin->company_id,
             'name' => 'Péage',
             'folder_id' => null,
+            'is_credit' => 0,
         ]);
         $this->assertDatabaseMissing('expense_categories', [
             'company_id' => $other->company_id,
@@ -548,6 +552,211 @@ class ExpenseCategoryCatalogTest extends TestCase
             strpos($createHtml, '<option value="Transport"></option>'),
             strpos($createHtml, '<option value="Restaurant"></option>')
         );
+    }
+
+    public function test_creating_a_credit_category_defaults_debit_and_shows_the_kind(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->assertSee('id="category_is_credit"', false);
+
+        $createHtml = $this->actingAs($admin)
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/id="category_is_credit"[^>]*\bchecked\b/',
+            $createHtml
+        );
+
+        $this->actingAs($admin)
+            ->post(route('treasury.expenses.categories.store'), [
+                'name' => 'Virements clients',
+                'is_credit' => '1',
+            ])
+            ->assertRedirect(route('treasury.expenses.categories'));
+
+        $category = ExpenseCategory::where('company_id', $admin->company_id)->where('name', 'Virements clients')->first();
+        $this->assertNotNull($category);
+        $this->assertTrue($category->isCredit());
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.categories'))
+            ->assertOk()
+            ->assertSee('data-category-kind="credit"', false)
+            ->assertSee(__('messages.credit'), false)
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/id="category_edit_is_credit_'.$category->id.'"[^>]*\bchecked\b/',
+            $html
+        );
+        $this->assertSame(1, preg_match(
+            '/data-year-row="category:Virements clients"[^>]*>.*?data-category-kind="credit"/s',
+            $html
+        ));
+    }
+
+    public function test_editing_a_category_can_switch_it_to_credit(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Loyer',
+            'sort_order' => 0,
+        ]);
+
+        $this->assertFalse($category->isCredit());
+
+        $this->actingAs($admin)
+            ->put(route('treasury.expenses.categories.update', $category), [
+                'name' => 'Loyer',
+                'is_credit' => '1',
+            ])
+            ->assertRedirect(route('treasury.expenses.categories'));
+
+        $this->assertTrue($category->fresh()->isCredit());
+
+        $this->actingAs($admin)
+            ->put(route('treasury.expenses.categories.update', $category), [
+                'name' => 'Loyer',
+                'is_credit' => '0',
+            ])
+            ->assertRedirect(route('treasury.expenses.categories'));
+
+        $this->assertFalse($category->fresh()->isCredit());
+    }
+
+    public function test_matching_dropdown_only_offers_categories_of_the_same_kind(): void
+    {
+        $admin = $this->makeAdmin();
+        $toll = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        $incoming = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Virements clients',
+            'is_credit' => true,
+            'sort_order' => 1,
+        ]);
+
+        $import = $this->makeImport($admin);
+        $debit = $this->makeDebitLine($import, $admin, 18.40);
+        $credit = $this->makeCreditLine($import, $admin, 480);
+
+        $html = $this->actingAs($admin)
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->assertSee(__('messages.expense_category_match_debit'), false)
+            ->assertSee(__('messages.expense_category_match_credit'), false)
+            ->getContent();
+
+        $this->assertStringContainsString('expense_category:'.$toll->id, $html);
+        $this->assertStringContainsString('expense_category:'.$incoming->id, $html);
+
+        $debitSelect = $this->matchSelectHtml($html, $debit);
+        $creditSelect = $this->matchSelectHtml($html, $credit);
+
+        $this->assertStringContainsString('expense_category:'.$toll->id, $debitSelect);
+        $this->assertStringNotContainsString('expense_category:'.$incoming->id, $debitSelect);
+        $this->assertStringContainsString('Catégories (débit)', $debitSelect);
+        $this->assertStringNotContainsString('Catégories (crédit)', $debitSelect);
+
+        $this->assertStringContainsString('expense_category:'.$incoming->id, $creditSelect);
+        $this->assertStringNotContainsString('expense_category:'.$toll->id, $creditSelect);
+        $this->assertStringContainsString('Catégories (crédit)', $creditSelect);
+        $this->assertStringNotContainsString('Catégories (débit)', $creditSelect);
+
+        $debitCandidates = app(BankReconciliationService::class)->matchCandidates($debit, $admin->company_id);
+        $creditCandidates = app(BankReconciliationService::class)->matchCandidates($credit, $admin->company_id);
+
+        $this->assertSame(['Péage'], $debitCandidates['expense_categories']->pluck('name')->all());
+        $this->assertSame(['Virements clients'], $creditCandidates['expense_categories']->pluck('name')->all());
+    }
+
+    public function test_matching_rejects_the_wrong_kind_and_accepts_a_credit_category_on_a_credit_line(): void
+    {
+        $admin = $this->makeAdmin();
+        $toll = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        $incoming = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Virements clients',
+            'is_credit' => true,
+            'sort_order' => 1,
+        ]);
+
+        $import = $this->makeImport($admin);
+        $debit = $this->makeDebitLine($import, $admin, 18.40);
+        $credit = $this->makeCreditLine($import, $admin, 480);
+
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $debit]), [
+                'match_ref' => 'expense_category:'.$incoming->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('danger', __('messages.expense_category_kind_mismatch'));
+
+        $this->assertDatabaseMissing('bank_reconciliations', [
+            'bank_statement_line_id' => $debit->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $credit]), [
+                'match_ref' => 'expense_category:'.$toll->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('danger', __('messages.expense_category_kind_mismatch'));
+
+        $this->actingAs($admin)
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match', [$import, $credit]), [
+                'match_ref' => 'expense_category:'.$incoming->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('bank_reconciliations', [
+            'bank_statement_line_id' => $credit->id,
+            'reconcilable_type' => ExpenseCategory::class,
+            'reconcilable_id' => $incoming->id,
+        ]);
+    }
+
+    public function test_expense_form_datalist_hides_credit_categories(): void
+    {
+        $admin = $this->makeAdmin();
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Restaurant',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Virements clients',
+            'is_credit' => true,
+            'sort_order' => 1,
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get(route('treasury.expenses.create'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('<option value="Restaurant"></option>', $html);
+        $this->assertStringNotContainsString('<option value="Virements clients"></option>', $html);
     }
 
     public function test_other_company_cannot_mutate_catalog(): void
@@ -870,5 +1079,36 @@ class ExpenseCategoryCatalogTest extends TestCase
         $import->increment('lines_count');
 
         return $line;
+    }
+
+    private function makeCreditLine(BankStatementImport $import, User $admin, float $amount = 480): BankStatementLine
+    {
+        $line = BankStatementLine::create([
+            'bank_statement_import_id' => $import->id,
+            'bank_account_id' => $import->bank_account_id,
+            'company_id' => $admin->company_id,
+            'operation_date' => '2026-04-20',
+            'label' => 'VIR CLIENT',
+            'debit' => 0,
+            'credit' => $amount,
+            'amount' => $amount,
+            'line_hash' => hash('sha256', 'vir-'.$import->id.'-'.$amount),
+            'row_index' => 2,
+        ]);
+        $import->increment('lines_count');
+
+        return $line;
+    }
+
+    private function matchSelectHtml(string $html, BankStatementLine $line): string
+    {
+        $needle = '/lines/'.$line->id.'/match';
+        $offset = strpos($html, $needle);
+        $this->assertNotFalse($offset, "Match form for line {$line->id} not found.");
+
+        $chunk = substr($html, $offset, 5000);
+        $this->assertSame(1, preg_match('/<select name="match_ref"[^>]*>.*?<\/select>/s', $chunk, $match), "Select missing for line {$line->id}.");
+
+        return $match[0];
     }
 }

@@ -68,6 +68,7 @@
                     <x-text-input id="category_name" name="name" type="text" value="{{ old('name') }}" required maxlength="255" />
                     <x-input-error :messages="$errors->get('name')" />
                 </div>
+                @include('treasury.partials.expense-category-kind-field')
                 <div class="form-group">
                     <x-input-label for="category_folder_id">{{ __('messages.expense_category_folder') }}</x-input-label>
                     <select id="category_folder_id" name="folder_id" class="form-input">
