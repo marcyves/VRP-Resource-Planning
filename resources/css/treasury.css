@@ -674,14 +674,9 @@ main form.treasury-balance-form--inline .btn {
     text-transform: uppercase;
 }
 
-.category-kind--debit {
-    background: var(--surface-container-high);
-    color: var(--text-secondary);
-}
-
 .category-kind--credit {
-    background: var(--chip-success-bg, var(--surface-container-high));
-    color: var(--chip-success-text, var(--brand-primary));
+    background: var(--chip-success-bg, #dcfce7);
+    color: var(--chip-success-text, #166534);
 }
 
 .category-catalog__meta {

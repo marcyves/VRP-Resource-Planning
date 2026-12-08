@@ -1,5 +1,6 @@
 @php
     $isCredit = (bool) ($isCredit ?? false);
-    $kind = $isCredit ? 'credit' : 'debit';
 @endphp
-<span class="category-kind category-kind--{{ $kind }}" data-category-kind="{{ $kind }}">{{ $isCredit ? __('messages.credit') : __('messages.debit') }}</span>
+@if ($isCredit)
+    <span class="category-kind category-kind--credit" data-category-kind="credit">{{ __('messages.credit') }}</span>
+@endif
