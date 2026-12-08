@@ -52,7 +52,10 @@
 
     <section id="standalone-expenses">
         <header class="treasury-section-header">
-            <h3>{{ __('messages.expenses') }}</h3>
+            <h3>{{ __('messages.standalone_expenses') }}</h3>
+            @if(Auth::user()->getMode() == "Edit")
+                <a class="btn btn-secondary" href="{{ route('treasury.expenses.create', ['standalone' => 1]) }}">{{ __('messages.expense_create_standalone') }}</a>
+            @endif
         </header>
 
         @if($standaloneExpenses->isEmpty())

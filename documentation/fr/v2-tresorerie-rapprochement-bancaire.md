@@ -44,7 +44,7 @@ L'année de la synthèse est `current_year` en session. La valeur `all` utilise 
 
 Les boutons (créer, modifier, supprimer, valider, payer) ne s'affichent qu'en mode `Edit` (`User::getMode()`). `TreasuryController` ne vérifie **pas** ce mode. Tout utilisateur du tenant qui peut appeler la route peut écrire. Un enregistrement d'une autre entreprise renvoie **403**.
 
-`GET /treasury/expenses/create` (bouton **Créer une dépense**) ne passe pas `standalone=1` : **Inclure dans une note de frais mensuelle** est donc coché au départ. Le décocher pour une dépense hors note ; la date de paiement n'apparaît que dans ce cas. `?standalone=1` part décoché. `?report_id=` préremplit cette note et renvoie **403** si le statut n'est pas `draft`.
+`GET /treasury/expenses/create` (bouton **Créer une dépense**) ne passe pas `standalone=1` : **Inclure dans une note de frais mensuelle** est donc coché au départ. Le décocher pour une dépense hors note ; la date de paiement n'apparaît que dans ce cas. Le bouton **Créer une dépense hors note** ouvre `?standalone=1` (case décochée). À l'édition d'une dépense hors note, la case reste décochée. Dans les deux cas le champ **Catégorie** est le même que pour une note de frais (datalist des catégories de l'entreprise, nouveau nom possible). `?report_id=` préremplit cette note et renvoie **403** si le statut n'est pas `draft`.
 
 | Champ | Contrainte |
 |-------|------------|

@@ -202,6 +202,135 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
         $this->assertStringNotContainsString('Confidentiel', $html);
     }
 
+    public function test_standalone_create_form_uses_company_category_datalist(): void
+    {
+        $admin = $this->makeAdmin();
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Restaurant');
+        $this->makeReportExpense($admin, 1, 50, 'Restaurant');
+
+        $html = $this->actingAs($admin)
+            ->get(route('treasury.expenses.create', ['standalone' => 1]))
+            ->assertOk()
+            ->assertSee(__('messages.expense_create_standalone'), false)
+            ->assertSee('name="category"', false)
+            ->assertSee('list="expense-categories"', false)
+            ->getContent();
+
+        $this->assertStringContainsString('<option value="Restaurant"></option>', $html);
+        $this->assertIncludeInReportCheckboxIsUnchecked($html);
+    }
+
+    public function test_saving_standalone_expense_persists_category_for_later_reuse(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->post(route('treasury.expenses.store'), $this->storePayload([
+                'include_in_expense_report' => 0,
+                'category' => 'Abonnement',
+            ]))
+            ->assertRedirect(route('treasury.expenses.index'));
+
+        $expense = Expense::query()->first();
+        $this->assertNotNull($expense);
+        $this->assertNull($expense->expense_report_id);
+        $this->assertSame('Abonnement', $expense->category);
+        $this->assertDatabaseHas('expense_categories', [
+            'company_id' => $admin->company_id,
+            'name' => 'Abonnement',
+        ]);
+
+        $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.index'))
+            ->assertOk()
+            ->assertSee(__('messages.standalone_expenses'), false)
+            ->assertSee(__('messages.expense_create_standalone'), false)
+            ->assertSee(route('treasury.expenses.create', ['standalone' => 1]), false)
+            ->assertSee('Abonnement', false);
+
+        $html = $this->actingAs($admin)
+            ->get(route('treasury.expenses.create', ['standalone' => 1]))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('<option value="Abonnement"></option>', $html);
+    }
+
+    public function test_standalone_expense_reuses_catalog_spelling_and_allows_a_new_name(): void
+    {
+        $admin = $this->makeAdmin();
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Restaurant');
+
+        $this->actingAs($admin)
+            ->post(route('treasury.expenses.store'), $this->storePayload([
+                'include_in_expense_report' => 0,
+                'label' => 'Déjeuner hors note',
+                'category' => 'restaurant',
+            ]))
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->post(route('treasury.expenses.store'), $this->storePayload([
+                'include_in_expense_report' => 0,
+                'expense_date' => '2026-05-02',
+                'label' => 'Logiciel',
+                'amount' => 29,
+                'category' => 'Outils',
+            ]))
+            ->assertRedirect();
+
+        $this->assertSame('Restaurant', Expense::where('label', 'Déjeuner hors note')->value('category'));
+        $this->assertNull(Expense::where('label', 'Déjeuner hors note')->value('expense_report_id'));
+        $this->assertEquals(1, ExpenseCategory::where('company_id', $admin->company_id)->where('name', 'Restaurant')->count());
+        $this->assertDatabaseHas('expense_categories', [
+            'company_id' => $admin->company_id,
+            'name' => 'Outils',
+        ]);
+        $this->assertEquals(2, ExpenseCategory::where('company_id', $admin->company_id)->count());
+    }
+
+    public function test_editing_standalone_expense_keeps_it_standalone_and_updates_category(): void
+    {
+        $admin = $this->makeAdmin();
+        $expense = Expense::create([
+            'company_id' => $admin->company_id,
+            'expense_date' => '2026-04-15',
+            'label' => 'Hors note',
+            'amount' => 40,
+            'tax_amount' => 20,
+            'category' => 'Divers',
+        ]);
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Divers');
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Télécom');
+
+        $html = $this->actingAs($admin)
+            ->get(route('treasury.expenses.edit', $expense))
+            ->assertOk()
+            ->assertSee(__('messages.expense_edit'), false)
+            ->assertSee('name="category"', false)
+            ->getContent();
+
+        $this->assertStringContainsString('<option value="Divers"></option>', $html);
+        $this->assertStringContainsString('<option value="Télécom"></option>', $html);
+        $this->assertIncludeInReportCheckboxIsUnchecked($html);
+
+        $this->actingAs($admin)
+            ->put(route('treasury.expenses.update', $expense), $this->storePayload([
+                'include_in_expense_report' => 0,
+                'label' => 'Forfait mobile',
+                'amount' => 40,
+                'category' => 'telecom',
+            ]))
+            ->assertRedirect(route('treasury.expenses.index'));
+
+        $fresh = $expense->fresh();
+        $this->assertNull($fresh->expense_report_id);
+        $this->assertSame('Forfait mobile', $fresh->label);
+        $this->assertSame('Télécom', $fresh->category);
+        $this->assertEquals(1, ExpenseCategory::where('company_id', $admin->company_id)->where('name', 'Télécom')->count());
+    }
+
     private function makeReportExpense(User $user, int $month, float $amount, ?string $category): Expense
     {
         $report = ExpenseReport::firstOrCreate([
@@ -233,6 +362,16 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
             'mode' => 'Edit',
             'password' => 'password',
         ]);
+    }
+
+    private function assertIncludeInReportCheckboxIsUnchecked(string $html): void
+    {
+        $this->assertSame(1, preg_match(
+            '/<input[^>]*name="include_in_expense_report"[^>]*value="1"[^>]*>/',
+            $html,
+            $match
+        ));
+        $this->assertStringNotContainsString('checked', $match[0]);
     }
 
     /**

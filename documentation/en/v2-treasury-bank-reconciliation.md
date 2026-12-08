@@ -44,7 +44,7 @@ The summary year is session `current_year`. The value `all` still uses the curre
 
 UI buttons (create, edit, delete, validate, pay) render only when `User::getMode()` is `Edit`. `TreasuryController` does **not** check that mode. Any signed-in tenant user who can call the route can write. A record from another company is **403**.
 
-`GET /treasury/expenses/create` (button **Create expense**) does not pass `standalone=1`, so **Include in expense report** starts checked. Uncheck it for a standalone line; the payment-date field is shown only then. `?standalone=1` starts unchecked. `?report_id=` prefills that report and returns **403** unless status is `draft`.
+`GET /treasury/expenses/create` (button **Create expense**) does not pass `standalone=1`, so **Include in expense report** starts checked. Uncheck it for a standalone line; the payment-date field is shown only then. **Create standalone expense** opens `?standalone=1` (checkbox unchecked). Editing a standalone expense keeps the checkbox unchecked. In both cases **Category** is the same field as on expense-report lines (company datalist, new names allowed). `?report_id=` prefills that report and returns **403** unless status is `draft`.
 
 | Field | Constraint |
 |-------|------------|
