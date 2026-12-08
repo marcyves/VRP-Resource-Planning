@@ -9,6 +9,7 @@ use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
 use App\Models\Company;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\ExpenseReport;
 use App\Models\Invoice;
 use App\Models\School;
@@ -275,11 +276,32 @@ class BankExpenseReportMatchingTest extends TestCase
     public function test_dropdown_shows_expense_category_on_listed_expense_lines(): void
     {
         $context = $this->makeBankContext();
+        $other = $this->makeBankContext('Autre SARL', 'AUT');
         $this->makeValidatedReport($context['company']->id, [
             ['label' => 'Péage autoroute', 'amount' => 42.50],
         ]);
-        $withCategory = $this->makeStandaloneExpense($context['company']->id, 'Abonnement logiciel', 54.20, 'Télécom');
+
+        $canonical = ExpenseCategory::rememberForCompany($context['company']->id, 'Télécom');
+        ExpenseCategory::rememberForCompany($other['company']->id, 'Confidentiel');
+
+        $withCategory = $this->makeStandaloneExpense($context['company']->id, 'Abonnement logiciel', 54.20, 'télécom');
         $withoutCategory = $this->makeStandaloneExpense($context['company']->id, 'Café gare', 12);
+
+        $this->assertSame('Télécom', $canonical);
+        $this->assertSame('Télécom', $withCategory->category);
+        $this->assertDatabaseHas('expense_categories', [
+            'company_id' => $context['company']->id,
+            'name' => 'Télécom',
+        ]);
+
+        $depenses = $this->actingAs($context['admin'])
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.expenses.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('Abonnement logiciel', $depenses);
+        $this->assertStringContainsString('Télécom', $depenses);
 
         $import = $this->makeImport($context);
         $this->makeLine($import, $context['account'], [
@@ -304,6 +326,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringContainsString('Café gare — 12.00€', $html);
         $this->assertStringNotContainsString('Café gare (', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
+        $this->assertStringNotContainsString('Confidentiel', $html);
     }
 
     public function test_dropdown_shows_each_expense_report_amount_next_to_the_mention(): void
@@ -456,7 +479,9 @@ class BankExpenseReportMatchingTest extends TestCase
             'label' => $label,
             'amount' => $amount,
             'tax_amount' => 20,
-            'category' => $category,
+            'category' => $category !== null
+                ? ExpenseCategory::rememberForCompany($companyId, $category)
+                : null,
         ]);
     }
 
