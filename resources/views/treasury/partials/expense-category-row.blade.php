@@ -1,15 +1,31 @@
-<li class="category-catalog__item">
-    <div class="category-catalog__row">
+@php
+    $movementKey = 'category:'.$category->name;
+    $rowMovements = $movementsByName->get($category->name, collect());
+@endphp
+<li class="category-catalog__item" x-data="{ open: false }">
+    <div
+        class="category-catalog__row category-catalog__row--clickable"
+        role="button"
+        tabindex="0"
+        data-category-toggle="{{ $movementKey }}"
+        :aria-expanded="open.toString()"
+        @click="open = !open"
+        @keydown.enter.prevent="open = !open"
+        @keydown.space.prevent="open = !open"
+    >
+        <span class="category-catalog__disclosure" :class="{ 'is-open': open }" aria-hidden="true">
+            <x-rune-icon name="arrow-up" :size="14" />
+        </span>
         <span class="category-catalog__icon" aria-hidden="true">
             <x-rune-icon name="layers" :size="18" />
         </span>
         <span class="category-catalog__name">{{ $category->name }}</span>
         @include('treasury.partials.expense-category-totals', [
             'totals' => $totals,
-            'totalsKey' => 'category:'.$category->name,
+            'totalsKey' => $movementKey,
         ])
         @if($editMode)
-            <div class="category-catalog__actions">
+            <div class="category-catalog__actions" @click.stop>
                 <form action="{{ route('treasury.expenses.categories.move', $category) }}" method="post">
                     @csrf
                     <input type="hidden" name="direction" value="up" />
@@ -54,4 +70,8 @@
             </div>
         @endif
     </div>
+    @include('treasury.partials.expense-category-movements', [
+        'movementKey' => $movementKey,
+        'movements' => $rowMovements,
+    ])
 </li>
