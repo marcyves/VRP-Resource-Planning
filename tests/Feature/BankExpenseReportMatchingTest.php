@@ -581,6 +581,202 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertTrue($line->fresh()->isReconciled());
     }
 
+    public function test_statement_show_has_one_header_pointer_and_row_checkboxes(): void
+    {
+        $context = $this->makeBankContext();
+        $transport = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Transport',
+            'sort_order' => 0,
+        ]);
+        $import = $this->makeImport($context);
+        $first = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE 1',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+        $second = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-16',
+            'label' => 'CB PEAGE 2',
+            'debit' => 12,
+            'credit' => 0,
+            'amount' => -12,
+            'row_index' => 2,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(1, substr_count($html, 'id="bank-bulk-match-form"'));
+        $this->assertSame(1, substr_count($html, 'id="bank-bulk-match-select"'));
+        $this->assertSame(1, preg_match_all('/class="btn btn-primary btn--compact"/', $html));
+        $this->assertStringNotContainsString('/lines/'.$first->id.'/match', $html);
+        $this->assertStringNotContainsString('/lines/'.$second->id.'/match', $html);
+        $this->assertStringContainsString('name="line_ids[]"', $html);
+        $this->assertStringContainsString('value="'.$first->id.'"', $html);
+        $this->assertStringContainsString('value="'.$second->id.'"', $html);
+        $this->assertStringContainsString('expense_category:'.$transport->id, $html);
+        $this->assertStringContainsString(route('treasury.bank.imports.match-bulk', $import, false), $html);
+    }
+
+    public function test_bulk_match_points_selected_lines_with_the_same_category(): void
+    {
+        $context = $this->makeBankContext();
+        $transport = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Transport',
+            'sort_order' => 0,
+        ]);
+        $import = $this->makeImport($context);
+        $first = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE 1',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+        $second = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-16',
+            'label' => 'CB PEAGE 2',
+            'debit' => 12,
+            'credit' => 0,
+            'amount' => -12,
+            'row_index' => 2,
+        ]);
+        $unselected = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-17',
+            'label' => 'CB PEAGE 3',
+            'debit' => 9,
+            'credit' => 0,
+            'amount' => -9,
+            'row_index' => 3,
+        ]);
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match-bulk', $import), [
+                'match_ref' => 'expense_category:'.$transport->id,
+                'line_ids' => [$first->id, $second->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', trans_choice('messages.bank_match_bulk_success', 2, ['count' => 2]));
+
+        $this->assertTrue($first->fresh()->isReconciled());
+        $this->assertTrue($second->fresh()->isReconciled());
+        $this->assertFalse($unselected->fresh()->isReconciled());
+        $this->assertSame(2, BankReconciliation::query()->where('reconcilable_type', ExpenseCategory::class)->count());
+    }
+
+    public function test_bulk_match_skips_incompatible_credit_lines_when_pointing_a_debit_category(): void
+    {
+        $context = $this->makeBankContext();
+        $transport = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Transport',
+            'sort_order' => 0,
+        ]);
+        $import = $this->makeImport($context);
+        $debit = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+        $credit = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-20',
+            'label' => 'VIR CLIENT',
+            'debit' => 0,
+            'credit' => 480,
+            'amount' => 480,
+            'row_index' => 2,
+        ]);
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match-bulk', $import), [
+                'match_ref' => 'expense_category:'.$transport->id,
+                'line_ids' => [$debit->id, $credit->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', __('messages.bank_match_bulk_partial', [
+                'matched' => 1,
+                'skipped' => 1,
+            ]));
+
+        $this->assertTrue($debit->fresh()->isReconciled());
+        $this->assertFalse($credit->fresh()->isReconciled());
+    }
+
+    public function test_bulk_match_requires_selected_lines(): void
+    {
+        $context = $this->makeBankContext();
+        $transport = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Transport',
+            'sort_order' => 0,
+        ]);
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+
+        $this->actingAs($context['admin'])
+            ->from(route('treasury.bank.imports.show', $import))
+            ->post(route('treasury.bank.imports.match-bulk', $import), [
+                'match_ref' => 'expense_category:'.$transport->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('line_ids');
+    }
+
+    public function test_debit_only_header_dropdown_hides_credit_categories(): void
+    {
+        $context = $this->makeBankContext();
+        $toll = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        $incoming = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Virements clients',
+            'is_credit' => true,
+            'sort_order' => 1,
+        ]);
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-15',
+            'label' => 'CB PEAGE',
+            'debit' => 18.40,
+            'credit' => 0,
+            'amount' => -18.40,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('expense_category:'.$toll->id, $html);
+        $this->assertStringNotContainsString('expense_category:'.$incoming->id, $html);
+        $this->assertStringContainsString('Catégories (débit)', $html);
+        $this->assertStringNotContainsString('Catégories (crédit)', $html);
+    }
+
     /**
      * @return array{admin: User, company: Company, school: School, bank: Bank, account: BankAccount}
      */

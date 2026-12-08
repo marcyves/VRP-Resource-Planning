@@ -661,18 +661,11 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertStringContainsString('expense_category:'.$toll->id, $html);
         $this->assertStringContainsString('expense_category:'.$incoming->id, $html);
 
-        $debitSelect = $this->matchSelectHtml($html, $debit);
-        $creditSelect = $this->matchSelectHtml($html, $credit);
-
-        $this->assertStringContainsString('expense_category:'.$toll->id, $debitSelect);
-        $this->assertStringNotContainsString('expense_category:'.$incoming->id, $debitSelect);
-        $this->assertStringContainsString('Catégories (débit)', $debitSelect);
-        $this->assertStringNotContainsString('Catégories (crédit)', $debitSelect);
-
-        $this->assertStringContainsString('expense_category:'.$incoming->id, $creditSelect);
-        $this->assertStringNotContainsString('expense_category:'.$toll->id, $creditSelect);
-        $this->assertStringContainsString('Catégories (crédit)', $creditSelect);
-        $this->assertStringNotContainsString('Catégories (débit)', $creditSelect);
+        $select = $this->matchSelectHtml($html);
+        $this->assertStringContainsString('expense_category:'.$toll->id, $select);
+        $this->assertStringContainsString('expense_category:'.$incoming->id, $select);
+        $this->assertStringContainsString('Catégories (débit)', $select);
+        $this->assertStringContainsString('Catégories (crédit)', $select);
 
         $debitCandidates = app(BankReconciliationService::class)->matchCandidates($debit, $admin->company_id);
         $creditCandidates = app(BankReconciliationService::class)->matchCandidates($credit, $admin->company_id);
@@ -1100,14 +1093,18 @@ class ExpenseCategoryCatalogTest extends TestCase
         return $line;
     }
 
-    private function matchSelectHtml(string $html, BankStatementLine $line): string
+    private function matchSelectHtml(string $html): string
     {
-        $needle = '/lines/'.$line->id.'/match';
-        $offset = strpos($html, $needle);
-        $this->assertNotFalse($offset, "Match form for line {$line->id} not found.");
-
-        $chunk = substr($html, $offset, 5000);
-        $this->assertSame(1, preg_match('/<select name="match_ref"[^>]*>.*?<\/select>/s', $chunk, $match), "Select missing for line {$line->id}.");
+        $this->assertSame(
+            1,
+            preg_match('/<form[^>]*id="bank-bulk-match-form"[^>]*>.*?<\/form>/s', $html, $form),
+            'Bulk match form missing.'
+        );
+        $this->assertSame(
+            1,
+            preg_match('/<select[^>]*name="match_ref"[^>]*>.*?<\/select>/s', $form[0], $match),
+            'Bulk match select missing.'
+        );
 
         return $match[0];
     }
