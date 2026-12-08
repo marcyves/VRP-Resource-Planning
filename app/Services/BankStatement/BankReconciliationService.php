@@ -94,8 +94,14 @@ class BankReconciliationService
         $date = $line->operation_date;
         $tolerance = self::AMOUNT_TOLERANCE;
         $windowDays = 45;
+        $isCredit = $line->isCredit();
+        $categories = $this->expenseCategoryCandidates($companyId, $isCredit);
+        $unfiledLabel = $isCredit
+            ? __('messages.expense_category_match_credit')
+            : __('messages.expense_category_match_debit');
+        $categoryGroups = ExpenseCategory::groupedForMatchSelect($categories, $unfiledLabel);
 
-        if ($line->isCredit()) {
+        if ($isCredit) {
             $schoolId = $this->matchedInvoiceSchoolId($line);
 
             return [
@@ -103,12 +109,10 @@ class BankReconciliationService
                 'invoice_groups' => $this->invoiceGroupCandidates($companyId, $amount, $date, $tolerance, $windowDays, $schoolId),
                 'expenses' => collect(),
                 'expense_reports' => collect(),
-                'expense_categories' => collect(),
-                'expense_category_groups' => collect(),
+                'expense_categories' => $categories,
+                'expense_category_groups' => $categoryGroups,
             ];
         }
-
-        $categories = $this->expenseCategoryCandidates($companyId);
 
         return [
             'invoices' => collect(),
@@ -116,7 +120,7 @@ class BankReconciliationService
             'expenses' => $this->expenseCandidates($companyId, $amount, $date, $tolerance, $windowDays),
             'expense_reports' => $this->expenseReportCandidates($companyId, $amount, $date, $tolerance, $windowDays),
             'expense_categories' => $categories,
-            'expense_category_groups' => ExpenseCategory::groupedForMatchSelect($categories),
+            'expense_category_groups' => $categoryGroups,
         ];
     }
 
@@ -570,6 +574,9 @@ class BankReconciliationService
      */
     private function expenseCategoryCandidates(int $companyId, bool $isCredit): Collection
     {
-        return ExpenseCategory::orderedForCompany($companyId)->load('folder');
+        return ExpenseCategory::orderedForCompany($companyId)
+            ->load('folder')
+            ->filter(fn (ExpenseCategory $category) => $category->isCredit() === $isCredit)
+            ->values();
     }
 }
