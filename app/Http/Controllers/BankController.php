@@ -12,7 +12,6 @@ use App\Services\BankStatement\BankReconciliationService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -343,12 +342,10 @@ class BankController extends Controller
             }
         }
 
-        $bulkCandidates = $this->bulkMatchCandidates($suggestions);
-
         return view('treasury.bank.show', compact(
             'import',
             'lines',
-            'bulkCandidates',
+            'suggestions',
             'sort',
             'direction',
             'reconciledFilter',
@@ -360,15 +357,17 @@ class BankController extends Controller
         $this->authorizeImport($import);
 
         $validated = $request->validate([
-            'match_ref' => 'required|string',
             'line_ids' => 'required|array|min:1',
             'line_ids.*' => 'integer',
+            'match_refs' => 'array',
+            'match_refs.*' => 'nullable|string',
         ], [
             'line_ids.required' => __('messages.bank_match_no_lines'),
             'line_ids.min' => __('messages.bank_match_no_lines'),
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $validated['line_ids'])));
+        $matchRefs = $validated['match_refs'] ?? [];
 
         $selected = BankStatementLine::query()
             ->where('bank_statement_import_id', $import->id)
@@ -391,8 +390,17 @@ class BankController extends Controller
         $lastInvoiceCount = null;
 
         foreach ($selected as $line) {
+            $matchRef = trim((string) ($matchRefs[$line->id] ?? ''));
+
+            if ($matchRef === '') {
+                $skipped++;
+                $lastError = __('messages.bank_match_choose_item');
+
+                continue;
+            }
+
             try {
-                [$fresh, $invoiceCount] = $this->applyMatchRef($line, $validated['match_ref'], $import->company_id);
+                [$fresh, $invoiceCount] = $this->applyMatchRef($line, $matchRef, $import->company_id);
                 $matched++;
                 $lastMatched = $fresh;
                 $lastInvoiceCount = $invoiceCount;
@@ -558,55 +566,6 @@ class BankController extends Controller
         $message = trim($e->getMessage());
 
         return $message !== '' ? $message : __('messages.bank_match_invalid_type');
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $suggestions
-     * @return array{
-     *     invoices: Collection<int, Invoice>,
-     *     invoice_groups: Collection<int, object>,
-     *     expenses: Collection<int, \App\Models\Expense>,
-     *     expense_reports: Collection<int, \App\Models\ExpenseReport>,
-     *     expense_category_groups: Collection<int, array{label: string, categories: Collection<int, \App\Models\ExpenseCategory>}>
-     * }
-     */
-    private function bulkMatchCandidates(array $suggestions): array
-    {
-        $invoices = collect();
-        $invoiceGroups = collect();
-        $expenses = collect();
-        $expenseReports = collect();
-        $categoryGroups = [];
-
-        foreach ($suggestions as $candidates) {
-            $invoices = $invoices->concat($candidates['invoices'] ?? []);
-            $invoiceGroups = $invoiceGroups->concat($candidates['invoice_groups'] ?? []);
-            $expenses = $expenses->concat($candidates['expenses'] ?? []);
-            $expenseReports = $expenseReports->concat($candidates['expense_reports'] ?? []);
-
-            foreach ($candidates['expense_category_groups'] ?? [] as $group) {
-                $categories = collect($group['categories'] ?? []);
-                $isCredit = (bool) $categories->first()?->isCredit();
-                $label = (string) ($group['label'] ?? '');
-                $key = ($isCredit ? 'credit:' : 'debit:').$label;
-                $existing = $categoryGroups[$key]['categories'] ?? collect();
-
-                $categoryGroups[$key] = [
-                    'label' => $label,
-                    'categories' => $existing->concat($categories)->unique('id')->values(),
-                ];
-            }
-        }
-
-        return [
-            'invoices' => $invoices->unique('id')->values(),
-            'invoice_groups' => $invoiceGroups
-                ->unique(fn ($group) => $group->invoices->pluck('id')->sort()->implode(','))
-                ->values(),
-            'expenses' => $expenses->unique('id')->values(),
-            'expense_reports' => $expenseReports->unique('id')->values(),
-            'expense_category_groups' => collect(array_values($categoryGroups)),
-        ];
     }
 
     private function authorizeBank(Bank $bank): void

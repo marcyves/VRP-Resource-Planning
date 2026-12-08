@@ -1443,7 +1443,7 @@ main form.treasury-balance-form--inline .btn {
 }
 
 .bank-line__actions {
-    min-width: 0;
+    min-width: 16rem;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -1465,9 +1465,8 @@ main form.bank-match-form {
 }
 
 .bank-match-form--header {
-    flex: 1 1 22rem;
-    justify-content: flex-start;
-    max-width: 42rem;
+    flex: 0 0 auto;
+    justify-content: flex-end;
 }
 
 .bank-match-form__select {
@@ -1483,11 +1482,6 @@ main form.bank-match-form {
 
     .bank-match-form__select {
         min-width: 100%;
-        max-width: 100%;
-    }
-
-    .bank-match-form--header {
-        flex-basis: 100%;
         max-width: 100%;
     }
 }

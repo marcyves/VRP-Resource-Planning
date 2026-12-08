@@ -613,11 +613,12 @@ class BankExpenseReportMatchingTest extends TestCase
             ->getContent();
 
         $this->assertSame(1, substr_count($html, 'id="bank-bulk-match-form"'));
-        $this->assertSame(1, substr_count($html, 'id="bank-bulk-match-select"'));
         $this->assertSame(1, preg_match_all('/class="btn btn-primary btn--compact"/', $html));
         $this->assertStringNotContainsString('/lines/'.$first->id.'/match', $html);
         $this->assertStringNotContainsString('/lines/'.$second->id.'/match', $html);
         $this->assertStringContainsString('name="line_ids[]"', $html);
+        $this->assertStringContainsString('name="match_refs['.$first->id.']"', $html);
+        $this->assertStringContainsString('name="match_refs['.$second->id.']"', $html);
         $this->assertStringContainsString('value="'.$first->id.'"', $html);
         $this->assertStringContainsString('value="'.$second->id.'"', $html);
         $this->assertStringContainsString('expense_category:'.$transport->id, $html);
@@ -661,8 +662,11 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->actingAs($context['admin'])
             ->from(route('treasury.bank.imports.show', $import))
             ->post(route('treasury.bank.imports.match-bulk', $import), [
-                'match_ref' => 'expense_category:'.$transport->id,
                 'line_ids' => [$first->id, $second->id],
+                'match_refs' => [
+                    $first->id => 'expense_category:'.$transport->id,
+                    $second->id => 'expense_category:'.$transport->id,
+                ],
             ])
             ->assertRedirect()
             ->assertSessionHas('success', trans_choice('messages.bank_match_bulk_success', 2, ['count' => 2]));
@@ -673,7 +677,7 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertSame(2, BankReconciliation::query()->where('reconcilable_type', ExpenseCategory::class)->count());
     }
 
-    public function test_bulk_match_skips_incompatible_credit_lines_when_pointing_a_debit_category(): void
+    public function test_bulk_match_points_selected_lines_with_different_categories(): void
     {
         $context = $this->makeBankContext();
         $transport = ExpenseCategory::create([
@@ -681,38 +685,63 @@ class BankExpenseReportMatchingTest extends TestCase
             'name' => 'Transport',
             'sort_order' => 0,
         ]);
+        $telecom = ExpenseCategory::create([
+            'company_id' => $context['company']->id,
+            'name' => 'Télécommunications',
+            'sort_order' => 1,
+        ]);
         $import = $this->makeImport($context);
-        $debit = $this->makeLine($import, $context['account'], [
+        $peage = $this->makeLine($import, $context['account'], [
             'operation_date' => '2026-04-15',
-            'label' => 'CB PEAGE',
+            'label' => 'CB PEAGE AUTOROUTES',
             'debit' => 18.40,
             'credit' => 0,
             'amount' => -18.40,
             'row_index' => 1,
         ]);
-        $credit = $this->makeLine($import, $context['account'], [
-            'operation_date' => '2026-04-20',
-            'label' => 'VIR CLIENT',
-            'debit' => 0,
-            'credit' => 480,
-            'amount' => 480,
+        $orange = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-10',
+            'label' => 'CB ORANGE TELECOM',
+            'debit' => 39.90,
+            'credit' => 0,
+            'amount' => -39.90,
             'row_index' => 2,
+        ]);
+        $unselected = $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-12',
+            'label' => 'CB SFR FORFAIT',
+            'debit' => 19.99,
+            'credit' => 0,
+            'amount' => -19.99,
+            'row_index' => 3,
         ]);
 
         $this->actingAs($context['admin'])
             ->from(route('treasury.bank.imports.show', $import))
             ->post(route('treasury.bank.imports.match-bulk', $import), [
-                'match_ref' => 'expense_category:'.$transport->id,
-                'line_ids' => [$debit->id, $credit->id],
+                'line_ids' => [$peage->id, $orange->id],
+                'match_refs' => [
+                    $peage->id => 'expense_category:'.$transport->id,
+                    $orange->id => 'expense_category:'.$telecom->id,
+                    $unselected->id => 'expense_category:'.$telecom->id,
+                ],
             ])
             ->assertRedirect()
-            ->assertSessionHas('success', __('messages.bank_match_bulk_partial', [
-                'matched' => 1,
-                'skipped' => 1,
-            ]));
+            ->assertSessionHas('success', trans_choice('messages.bank_match_bulk_success', 2, ['count' => 2]));
 
-        $this->assertTrue($debit->fresh()->isReconciled());
-        $this->assertFalse($credit->fresh()->isReconciled());
+        $this->assertDatabaseHas('bank_reconciliations', [
+            'bank_statement_line_id' => $peage->id,
+            'reconcilable_type' => ExpenseCategory::class,
+            'reconcilable_id' => $transport->id,
+        ]);
+        $this->assertDatabaseHas('bank_reconciliations', [
+            'bank_statement_line_id' => $orange->id,
+            'reconcilable_type' => ExpenseCategory::class,
+            'reconcilable_id' => $telecom->id,
+        ]);
+        $this->assertTrue($peage->fresh()->isReconciled());
+        $this->assertTrue($orange->fresh()->isReconciled());
+        $this->assertFalse($unselected->fresh()->isReconciled());
     }
 
     public function test_bulk_match_requires_selected_lines(): void
@@ -736,13 +765,13 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->actingAs($context['admin'])
             ->from(route('treasury.bank.imports.show', $import))
             ->post(route('treasury.bank.imports.match-bulk', $import), [
-                'match_ref' => 'expense_category:'.$transport->id,
+                'match_refs' => ['1' => 'expense_category:'.$transport->id],
             ])
             ->assertRedirect()
             ->assertSessionHasErrors('line_ids');
     }
 
-    public function test_debit_only_header_dropdown_hides_credit_categories(): void
+    public function test_debit_line_dropdown_hides_credit_categories(): void
     {
         $context = $this->makeBankContext();
         $toll = ExpenseCategory::create([

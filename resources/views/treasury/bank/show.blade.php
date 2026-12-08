@@ -67,13 +67,7 @@
     $matchableLines = $lines->filter(fn (\App\Models\BankStatementLine $line) => ! $line->isReconciled());
     $canBulkMatch = Auth::user()->getMode() == 'Edit' && $matchableLines->isNotEmpty();
     $columnCount = 5 + (Auth::user()->getMode() == 'Edit' ? 1 : 0) + ($canBulkMatch ? 1 : 0);
-    $bulkCandidates = $bulkCandidates ?? [
-        'invoices' => collect(),
-        'invoice_groups' => collect(),
-        'expenses' => collect(),
-        'expense_reports' => collect(),
-        'expense_category_groups' => collect(),
-    ];
+    $suggestions = $suggestions ?? [];
 @endphp
 
 <x-app-layout>
@@ -129,13 +123,6 @@
                     class="bank-match-form bank-match-form--header"
                 >
                     @csrf
-                    <label class="sr-only" for="bank-bulk-match-select">{{ __('messages.bank_match_choose_item') }}</label>
-                    <select id="bank-bulk-match-select" name="match_ref" class="form-input bank-match-form__select" required>
-                        @include('treasury.bank.partials.match-select-options', [
-                            'candidates' => $bulkCandidates,
-                            'categorySuffix' => $categorySuffix,
-                        ])
-                    </select>
                     <x-button-primary type="submit" class="btn--compact">{{ __('messages.match') }}</x-button-primary>
                 </form>
             @endif
@@ -238,6 +225,20 @@
                                                 <x-button-secondary type="submit" class="btn--compact">{{ __('messages.unmatch') }}</x-button-secondary>
                                             </form>
                                         @endif
+                                    @endif
+                                    @if (! $line->isReconciled())
+                                        @php $candidates = $suggestions[$line->id] ?? ['invoices' => collect(), 'invoice_groups' => collect(), 'expenses' => collect(), 'expense_reports' => collect(), 'expense_categories' => collect(), 'expense_category_groups' => collect()]; @endphp
+                                        <select
+                                            name="match_refs[{{ $line->id }}]"
+                                            form="bank-bulk-match-form"
+                                            class="form-input bank-match-form__select"
+                                            aria-label="{{ __('messages.bank_match_choose_item') }}"
+                                        >
+                                            @include('treasury.bank.partials.match-select-options', [
+                                                'candidates' => $candidates,
+                                                'categorySuffix' => $categorySuffix,
+                                            ])
+                                        </select>
                                     @endif
                                 </td>
                             @endif
