@@ -363,6 +363,48 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringNotContainsString('Hôtel mission', $html);
     }
 
+    public function test_dropdown_shows_depenses_categories_on_expense_report_options(): void
+    {
+        $context = $this->makeBankContext();
+        $report = $this->makeValidatedReport($context['company']->id, [
+            ['label' => 'Péage autoroute', 'amount' => 42.50, 'category' => 'Transport'],
+            ['label' => 'Restaurant client', 'amount' => 107.50, 'category' => 'Restaurant'],
+        ]);
+
+        $this->assertSame('Restaurant, Transport', $report->fresh()->load('expenses')->categorySummary());
+        $this->assertDatabaseHas('expense_categories', [
+            'company_id' => $context['company']->id,
+            'name' => 'Transport',
+        ]);
+        $this->assertDatabaseHas('expense_categories', [
+            'company_id' => $context['company']->id,
+            'name' => 'Restaurant',
+        ]);
+
+        $import = $this->makeImport($context);
+        $this->makeLine($import, $context['account'], [
+            'operation_date' => '2026-04-28',
+            'label' => 'VIREMENT REMBOURSEMENT NDF',
+            'debit' => 150,
+            'credit' => 0,
+            'amount' => -150,
+            'row_index' => 1,
+        ]);
+
+        $html = $this->actingAs($context['admin'])
+            ->get(route('treasury.bank.imports.show', $import))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString(
+            $this->expectedReportDropdownLabel($report, 150, 'Restaurant, Transport'),
+            $html
+        );
+        $this->assertStringContainsString('Note de frais Avril 2026 (Restaurant, Transport) — 150.00€', $html);
+        $this->assertStringNotContainsString('Péage autoroute', $html);
+        $this->assertStringNotContainsString('Restaurant client', $html);
+    }
+
     /**
      * @return array{admin: User, company: Company, school: School, bank: Bank, account: BankAccount}
      */
@@ -445,7 +487,7 @@ class BankExpenseReportMatchingTest extends TestCase
     }
 
     /**
-     * @param  array<int, array{label: string, amount: float}>  $lines
+     * @param  array<int, array{label: string, amount: float, category?: string}>  $lines
      */
     private function makeValidatedReport(int $companyId, array $lines, int $month = 4, int $year = 2026): ExpenseReport
     {
@@ -465,6 +507,9 @@ class BankExpenseReportMatchingTest extends TestCase
                 'label' => $line['label'],
                 'amount' => $line['amount'],
                 'tax_amount' => 20,
+                'category' => isset($line['category'])
+                    ? ExpenseCategory::rememberForCompany($companyId, $line['category'])
+                    : null,
             ]);
         }
 
@@ -485,11 +530,16 @@ class BankExpenseReportMatchingTest extends TestCase
         ]);
     }
 
-    private function expectedReportDropdownLabel(ExpenseReport $report, float $amount): string
+    private function expectedReportDropdownLabel(ExpenseReport $report, float $amount, ?string $categories = null): string
     {
-        return __('messages.bank_match_expense_report', [
+        $label = __('messages.bank_match_expense_report', [
             'period' => $report->periodLabel(),
-        ]).' — '.number_format($amount, 2).'€';
+        ]);
+        if (filled($categories)) {
+            $label .= ' ('.$categories.')';
+        }
+
+        return $label.' — '.number_format($amount, 2).'€';
     }
 
     private function expectedExpenseDropdownLabel(Expense $expense): string

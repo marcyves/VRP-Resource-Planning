@@ -516,7 +516,8 @@ class BankReconciliationService
         $base = ExpenseReport::where('company_id', $companyId)
             ->whereDoesntHave('bankReconciliation')
             ->whereIn('status', ['validated', 'paid'])
-            ->withSum('expenses', 'amount');
+            ->withSum('expenses', 'amount')
+            ->with(['expenses' => fn ($query) => $query->select('id', 'expense_report_id', 'category')]);
 
         $reports = $base->get();
 
