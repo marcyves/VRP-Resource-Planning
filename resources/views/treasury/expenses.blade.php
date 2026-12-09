@@ -3,27 +3,34 @@
         <h2>{{ __('messages.expenses') }} @if($current_year !== 'all'){{ $year }}@endif</h2>
     </x-slot>
 
-    <section class="page-toolbar">
-        <x-year-filter />
-        @if(Auth::user()->getMode() == "Edit")
-            <div class="page-toolbar__actions">
-                <a class="btn btn-primary" href="{{ route('treasury.expenses.create') }}">{{ __('messages.expense_create') }}</a>
+    <section class="expense-toolbar-box" data-expense-header>
+        <div class="expense-toolbar-box__bar">
+            <div class="page-toolbar__period">
+                <x-year-filter />
+                <div class="expense-toolbar-total" data-expense-report-annual-total>
+                    <span class="expense-toolbar-total__icon" aria-hidden="true">
+                        <x-rune-icon name="receipt" :size="16" />
+                    </span>
+                    <span class="expense-toolbar-total__copy">
+                        <span class="expense-toolbar-total__label">
+                            {{ __('messages.expense_report_annual_total') }}
+                            <span class="expense-toolbar-total__hint">{{ trans_choice('messages.expense_report_annual_total_hint', $expenseReportCount, ['count' => $expenseReportCount]) }}</span>
+                        </span>
+                        <strong class="treasury-section-header__total">@money($expenseReportAnnualTotal)</strong>
+                    </span>
+                </div>
             </div>
-        @endif
+            @if(Auth::user()->getMode() == "Edit")
+                <div class="page-toolbar__actions">
+                    <a class="btn btn-primary" href="{{ route('treasury.expenses.create') }}">{{ __('messages.expense_create') }}</a>
+                </div>
+            @endif
+        </div>
     </section>
-
-    <x-kpi-grid class="treasury-expense-kpis" :items="[[
-        'icon' => 'receipt',
-        'variant' => 'total',
-        'label' => __('messages.expense_report_annual_total'),
-        'value' => number_format((float) $expenseReportAnnualTotal, 2).'€',
-        'hint' => trans_choice('messages.expense_report_annual_total_hint', $expenseReportCount, ['count' => $expenseReportCount]),
-    ]]" />
 
     <section id="expense-reports">
         <header class="treasury-section-header">
             <h3>{{ __('messages.expense_reports') }}</h3>
-            <strong class="treasury-section-header__total">@money($expenseReportAnnualTotal)</strong>
         </header>
 
         @if($reports->isEmpty())

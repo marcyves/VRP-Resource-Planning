@@ -22,7 +22,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
         $this->seed(StatusSeeder::class);
     }
 
-    public function test_expenses_page_shows_annual_expense_report_total(): void
+    public function test_expenses_page_shows_annual_expense_report_total_in_year_header(): void
     {
         $admin = $this->makeAdmin();
         $this->makeReportExpense($admin, 1, 120, 'Restaurant');
@@ -39,15 +39,83 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
         $other = $this->makeAdmin();
         $this->makeReportExpense($other, 2, 999, 'Restaurant');
 
-        $this->actingAs($admin)
+        $html = $this->actingAs($admin)
             ->withSession(['current_year' => 2026])
             ->get(route('treasury.expenses.index'))
             ->assertOk()
             ->assertSee(__('messages.expense_report_annual_total'), false)
             ->assertSee('200.00€', false)
+            ->assertSee('data-expense-header', false)
+            ->assertSee('data-expense-report-annual-total', false)
+            ->assertSee('name="current_year"', false)
+            ->assertDontSee('kpi-grid', false)
+            ->assertDontSee('treasury-expense-kpis', false)
+            ->assertDontSee(__('messages.amount_ht'), false)
             ->assertDontSee(route('treasury.categories'), false)
             ->assertDontSee(__('messages.expense_categories'), false)
-            ->assertDontSee('999.00€', false);
+            ->assertDontSee('999.00€', false)
+            ->getContent();
+
+        $header = $this->expenseHeaderMarkup($html);
+        $this->assertStringContainsString('name="current_year"', $header);
+        $this->assertStringContainsString(__('messages.expense_report_annual_total'), $header);
+        $this->assertStringContainsString('200.00€', $header);
+        $this->assertStringContainsString('data-expense-report-annual-total', $header);
+        $this->assertStringContainsString('var(--rune-duotone-primary, #00236f)', $header);
+        $this->assertStringNotContainsString('40.00€', $header);
+        $this->assertStringNotContainsString(__('messages.amount_ht'), $header);
+        $this->assertStringNotContainsString('kpi-grid', $html);
+    }
+
+    public function test_expense_report_header_total_follows_selected_year(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->makeReportExpense($admin, 1, 120, 'Restaurant', 2026);
+        $this->makeReportExpense($admin, 3, 80, 'Restaurant', 2026);
+        $this->makeReportExpense($admin, 2, 50, 'Restaurant', 2025);
+        Expense::create([
+            'company_id' => $admin->company_id,
+            'expense_date' => '2026-04-10',
+            'label' => 'Hors note',
+            'amount' => 40,
+            'tax_amount' => 20,
+            'category' => 'Hôtel',
+        ]);
+
+        $header2026 = $this->expenseHeaderMarkup(
+            $this->actingAs($admin)
+                ->withSession(['current_year' => 2026])
+                ->get(route('treasury.expenses.index'))
+                ->assertOk()
+                ->getContent()
+        );
+        $this->assertStringContainsString('200.00€', $header2026);
+        $this->assertStringNotContainsString('50.00€', $header2026);
+        $this->assertStringNotContainsString('250.00€', $header2026);
+        $this->assertStringNotContainsString('240.00€', $header2026);
+
+        $header2025 = $this->expenseHeaderMarkup(
+            $this->actingAs($admin)
+                ->withSession(['current_year' => 2025])
+                ->get(route('treasury.expenses.index'))
+                ->assertOk()
+                ->getContent()
+        );
+        $this->assertStringContainsString('50.00€', $header2025);
+        $this->assertStringNotContainsString('200.00€', $header2025);
+        $this->assertStringNotContainsString('120.00€', $header2025);
+        $this->assertStringNotContainsString('80.00€', $header2025);
+
+        $headerAll = $this->expenseHeaderMarkup(
+            $this->actingAs($admin)
+                ->withSession(['current_year' => 'all'])
+                ->get(route('treasury.expenses.index'))
+                ->assertOk()
+                ->getContent()
+        );
+        $this->assertStringContainsString('250.00€', $headerAll);
+        $this->assertStringNotContainsString('240.00€', $headerAll);
+        $this->assertStringNotContainsString('290.00€', $headerAll);
     }
 
     public function test_saving_expense_persists_category_for_later_reuse(): void
@@ -338,11 +406,11 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
         $this->assertEquals(1, ExpenseCategory::where('company_id', $admin->company_id)->where('name', 'Télécom')->count());
     }
 
-    private function makeReportExpense(User $user, int $month, float $amount, ?string $category): Expense
+    private function makeReportExpense(User $user, int $month, float $amount, ?string $category, int $year = 2026): Expense
     {
         $report = ExpenseReport::firstOrCreate([
             'company_id' => $user->company_id,
-            'year' => 2026,
+            'year' => $year,
             'month' => $month,
         ], [
             'status' => 'draft',
@@ -351,12 +419,22 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
         return Expense::create([
             'company_id' => $user->company_id,
             'expense_report_id' => $report->id,
-            'expense_date' => sprintf('2026-%02d-15', $month),
+            'expense_date' => sprintf('%d-%02d-15', $year, $month),
             'label' => 'Frais '.$month,
             'amount' => $amount,
             'tax_amount' => 20,
             'category' => $category,
         ]);
+    }
+
+    private function expenseHeaderMarkup(string $html): string
+    {
+        $this->assertTrue(
+            (bool) preg_match('/<section[^>]*data-expense-header[\s\S]*?<\/section>/', $html, $matches),
+            'Le total NDF doit vivre dans l’en-tête qui contient le sélecteur d’année.'
+        );
+
+        return $matches[0];
     }
 
     private function makeAdmin(): User
