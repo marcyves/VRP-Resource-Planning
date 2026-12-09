@@ -42,8 +42,14 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee(__('messages.total'), false)
+            ->assertSee(__('messages.expense_category_total_debit'), false)
+            ->assertSee(__('messages.expense_category_total_credit'), false)
+            ->assertSee(__('messages.expense_category_total_treasury_hint'), false)
             ->assertDontSee(__('messages.expense_category_catalog'), false)
             ->assertSee('data-catalog-grand-total', false)
+            ->assertSee('data-catalog-total="debit"', false)
+            ->assertSee('data-catalog-total="credit"', false)
+            ->assertSee('data-catalog-total="treasury"', false)
             ->assertSee(__('messages.expense_category_create'), false)
             ->assertSee(__('messages.expense_category_folder_create'), false)
             ->assertDontSee(__('messages.amount_ht'), false)
@@ -177,17 +183,26 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->withSession(['current_year' => 2026])
             ->get(route('treasury.categories'))
             ->assertOk()
-            ->assertSee('data-category-kind-group="credit"', false)
+            ->assertSee('data-category-kind-block="debit"', false)
+            ->assertSee('data-category-kind-block="credit"', false)
             ->assertSee('data-year-kind="invoices"', false)
             ->assertSee('data-year-row="invoices"', false)
             ->getContent();
+
+        $debitBlock = $this->catalogKindBlock($html, 'debit');
+        $creditBlock = $this->catalogKindBlock($html, 'credit');
+        $this->assertStringContainsString('data-category-toggle="category:Péage"', $debitBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Virements clients"', $debitBlock);
+        $this->assertStringContainsString('data-category-toggle="category:Virements clients"', $creditBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Péage"', $creditBlock);
+        $this->assertSame(2, substr_count($html, 'data-catalog-folder="'.$folder->id.'"'));
 
         $catalogPeage = strpos($html, 'data-category-toggle="category:Péage"');
         $catalogCredit = strpos($html, 'data-category-toggle="category:Virements clients"');
         $this->assertNotFalse($catalogPeage);
         $this->assertNotFalse($catalogCredit);
         $this->assertTrue($catalogPeage < $catalogCredit, 'Debit catalog rows must come before credit.');
-        $this->assertTrue($catalogPeage < strpos($html, 'data-category-kind-group="credit"'));
+        $this->assertTrue($catalogPeage < strpos($html, 'data-category-kind-block="credit"'));
 
         $yearPeage = strpos($html, 'data-year-row="category:Péage"');
         $yearCredit = strpos($html, 'data-year-row="category:Virements clients"');
@@ -201,8 +216,14 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertYearCell($html, 'invoices', 3, 120.00);
         $this->assertYearCell($html, 'invoices', 6, 240.00);
         $this->assertYearCell($html, 'invoices', 4, 0.00);
-        $this->assertYearMonthTotal($html, 4, 18.40);
-        $this->assertYearMonthTotal($html, 3, 0.00);
+        $this->assertYearMonthTotal($html, 'debit', 4, 18.40);
+        $this->assertYearMonthTotal($html, 'credit', 4, 0.00);
+        $this->assertYearMonthTotal($html, 'treasury', 4, -18.40);
+        $this->assertYearMonthTotal($html, 'debit', 3, 0.00);
+        $this->assertYearGrandTotal($html, 'debit', 18.40);
+        $this->assertYearGrandTotal($html, 'credit', 0.00);
+        $this->assertYearGrandTotal($html, 'treasury', -18.40);
+        $this->assertGrandTotal($html, 18.40, 0.00, -18.40);
         $this->assertSame(1, preg_match(
             '/data-year-row-total="invoices"[^>]*>\s*'.preg_quote('360.00€', '/').'/',
             $html
@@ -217,6 +238,172 @@ class ExpenseCategoryCatalogTest extends TestCase
             '/data-year-kind="invoices".*?data-category-kind="credit"/s',
             $html
         ));
+    }
+
+    public function test_catalog_and_year_split_mixed_folders_and_show_treasury_remainder(): void
+    {
+        $admin = $this->makeAdmin();
+        $travel = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Déplacements',
+            'sort_order' => 0,
+        ]);
+        $bank = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Banque',
+            'sort_order' => 1,
+        ]);
+        $incoming = ExpenseCategoryFolder::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Encaissements',
+            'sort_order' => 2,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $travel->id,
+            'name' => 'Péage',
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $bank->id,
+            'name' => 'Frais bancaires',
+            'sort_order' => 0,
+        ]);
+        $transfers = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $bank->id,
+            'name' => 'Virements clients',
+            'is_credit' => true,
+            'sort_order' => 1,
+        ]);
+        $subsidies = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'folder_id' => $incoming->id,
+            'name' => 'Subventions',
+            'is_credit' => true,
+            'sort_order' => 0,
+        ]);
+        ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Télécom',
+            'sort_order' => 0,
+        ]);
+        $refunds = ExpenseCategory::create([
+            'company_id' => $admin->company_id,
+            'name' => 'Remboursements',
+            'is_credit' => true,
+            'sort_order' => 1,
+        ]);
+
+        $this->makeReportExpense($admin, 4, 18.40, 'Péage');
+        $this->makeReportExpense($admin, 4, 12.00, 'Frais bancaires');
+
+        $import = $this->makeImport($admin);
+        $transferLine = $this->makeCreditLine($import, $admin, 480);
+        $subsidyLine = BankStatementLine::create([
+            'bank_statement_import_id' => $import->id,
+            'bank_account_id' => $import->bank_account_id,
+            'company_id' => $admin->company_id,
+            'operation_date' => '2026-06-08',
+            'label' => 'VIR SUBVENTION',
+            'debit' => 0,
+            'credit' => 200,
+            'amount' => 200,
+            'line_hash' => hash('sha256', 'sub-'.$import->id),
+            'row_index' => 3,
+        ]);
+        $refundLine = BankStatementLine::create([
+            'bank_statement_import_id' => $import->id,
+            'bank_account_id' => $import->bank_account_id,
+            'company_id' => $admin->company_id,
+            'operation_date' => '2026-04-22',
+            'label' => 'VIR REMBOURSEMENT',
+            'debit' => 0,
+            'credit' => 50,
+            'amount' => 50,
+            'line_hash' => hash('sha256', 'remb-'.$import->id),
+            'row_index' => 4,
+        ]);
+        $import->increment('lines_count', 2);
+
+        foreach ([
+            [$transferLine, $transfers],
+            [$subsidyLine, $subsidies],
+            [$refundLine, $refunds],
+        ] as [$line, $category]) {
+            $this->actingAs($admin)
+                ->from(route('treasury.bank.imports.show', $import))
+                ->post(route('treasury.bank.imports.match', [$import, $line]), [
+                    'match_ref' => 'expense_category:'.$category->id,
+                ])
+                ->assertRedirect();
+        }
+
+        $html = $this->actingAs($admin)
+            ->withSession(['current_year' => 2026])
+            ->get(route('treasury.categories'))
+            ->assertOk()
+            ->assertSee(__('messages.expense_category_block_debit'), false)
+            ->assertSee(__('messages.expense_category_block_credit'), false)
+            ->getContent();
+
+        $debitBlock = $this->catalogKindBlock($html, 'debit');
+        $creditBlock = $this->catalogKindBlock($html, 'credit');
+
+        $this->assertTrue(
+            strpos($debitBlock, 'Déplacements') < strpos($debitBlock, 'data-catalog-folder="'.$bank->id.'"')
+        );
+        $this->assertStringContainsString('data-category-toggle="category:Péage"', $debitBlock);
+        $this->assertStringContainsString('data-category-toggle="category:Frais bancaires"', $debitBlock);
+        $this->assertStringContainsString('data-category-toggle="category:Télécom"', $debitBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Virements clients"', $debitBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Subventions"', $debitBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Remboursements"', $debitBlock);
+        $this->assertStringNotContainsString('Encaissements', $debitBlock);
+
+        $this->assertTrue(
+            strpos($creditBlock, 'data-catalog-folder="'.$bank->id.'"') < strpos($creditBlock, 'Encaissements')
+        );
+        $this->assertStringContainsString('data-category-toggle="category:Virements clients"', $creditBlock);
+        $this->assertStringContainsString('data-category-toggle="category:Subventions"', $creditBlock);
+        $this->assertStringContainsString('data-category-toggle="category:Remboursements"', $creditBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Péage"', $creditBlock);
+        $this->assertStringNotContainsString('data-category-toggle="category:Frais bancaires"', $creditBlock);
+        $this->assertStringNotContainsString('Déplacements', $creditBlock);
+
+        $this->assertSame(2, substr_count($html, 'data-catalog-folder="'.$bank->id.'"'));
+        $this->assertCatalogTotal($html, 'folder:Banque:debit', 12.00);
+        $this->assertCatalogTotal($html, 'folder:Banque:credit', 480.00);
+        $this->assertCatalogTotal($html, 'folder:Déplacements:debit', 18.40);
+        $this->assertCatalogTotal($html, 'folder:Encaissements:credit', 200.00);
+        $this->assertCatalogTotal($html, 'folder:unfiled:debit', 0.00);
+        $this->assertCatalogTotal($html, 'folder:unfiled:credit', 50.00);
+        $this->assertGrandTotal($html, 30.40, 730.00, 699.60);
+
+        $this->assertYearCell($html, 'category:Péage', 4, 18.40);
+        $this->assertYearCell($html, 'category:Frais bancaires', 4, 12.00);
+        $this->assertYearCell($html, 'category:Virements clients', 4, 480.00);
+        $this->assertYearCell($html, 'category:Remboursements', 4, 50.00);
+        $this->assertYearCell($html, 'category:Subventions', 6, 200.00);
+        $this->assertYearMonthTotal($html, 'debit', 4, 30.40);
+        $this->assertYearMonthTotal($html, 'credit', 4, 530.00);
+        $this->assertYearMonthTotal($html, 'treasury', 4, 499.60);
+        $this->assertYearMonthTotal($html, 'credit', 6, 200.00);
+        $this->assertYearMonthTotal($html, 'treasury', 6, 200.00);
+        $this->assertYearGrandTotal($html, 'debit', 30.40);
+        $this->assertYearGrandTotal($html, 'credit', 730.00);
+        $this->assertYearGrandTotal($html, 'treasury', 699.60);
+
+        $yearPeage = strpos($html, 'data-year-row="category:Péage"');
+        $yearFees = strpos($html, 'data-year-row="category:Frais bancaires"');
+        $yearTransfers = strpos($html, 'data-year-row="category:Virements clients"');
+        $yearDebitTotal = strpos($html, 'data-year-kind-totals="debit"');
+        $yearCreditTotal = strpos($html, 'data-year-kind-totals="credit"');
+        $yearTreasuryTotal = strpos($html, 'data-year-kind-totals="treasury"');
+        $this->assertTrue($yearPeage < $yearTransfers);
+        $this->assertTrue($yearFees < $yearTransfers);
+        $this->assertTrue($yearDebitTotal < $yearCreditTotal && $yearCreditTotal < $yearTreasuryTotal);
     }
 
     public function test_catalog_shows_folder_and_category_totals_instead_of_a_totals_section(): void
@@ -288,12 +475,18 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $this->assertCatalogTotal($html, 'category:Péage', 18.40);
         $this->assertCatalogTotal($html, 'category:Transport', 24.00);
-        $this->assertCatalogTotal($html, 'folder:Déplacements', 42.40);
+        $this->assertCatalogTotal($html, 'folder:Déplacements:debit', 42.40);
         $this->assertCatalogTotal($html, 'category:Restaurant', 45.00);
-        $this->assertCatalogTotal($html, 'folder:Restauration', 45.00);
+        $this->assertCatalogTotal($html, 'folder:Restauration:debit', 45.00);
         $this->assertCatalogTotal($html, 'category:Télécom', 0.00);
         $this->assertCatalogTotal($html, 'category:uncategorized', 15.00);
-        $this->assertCatalogTotal($html, 'folder:unfiled', 15.00);
+        $this->assertCatalogTotal($html, 'folder:unfiled:debit', 15.00);
+        $this->assertSame(1, substr_count($html, 'data-category-toggle="category:uncategorized"'));
+        $debitBlock = $this->catalogKindBlock($html, 'debit');
+        $this->assertTrue(
+            strpos($debitBlock, 'data-category-toggle="category:uncategorized"') > strpos($debitBlock, 'data-catalog-folder="unfiled"'),
+            'Uncategorized belongs in the debit unfiled group, not inside named folders.'
+        );
         $this->assertGrandTotal($html, 102.40);
         $this->assertStringNotContainsString('15.33€', $html);
         $this->assertStringNotContainsString('35.33€', $html);
@@ -332,7 +525,7 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->getContent();
 
         $this->assertCatalogTotal($before, 'category:Carburant', 0.00);
-        $this->assertCatalogTotal($before, 'folder:Déplacements', 24.00);
+        $this->assertCatalogTotal($before, 'folder:Déplacements:debit', 24.00);
         $this->assertGrandTotal($before, 24.00);
 
         $import = $this->makeImport($admin);
@@ -353,7 +546,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
         $this->assertCatalogTotal($after, 'category:Carburant', 64.80);
         $this->assertCatalogTotal($after, 'category:Transport', 24.00);
-        $this->assertCatalogTotal($after, 'folder:Déplacements', 88.80);
+        $this->assertCatalogTotal($after, 'folder:Déplacements:debit', 88.80);
         $this->assertGrandTotal($after, 88.80);
         $this->assertStringNotContainsString('54.00€', $after);
     }
@@ -391,7 +584,7 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->getContent();
 
         $this->assertCatalogTotal($html, 'category:Péage', 18.40);
-        $this->assertCatalogTotal($html, 'folder:Déplacements', 18.40);
+        $this->assertCatalogTotal($html, 'folder:Déplacements:debit', 18.40);
         $this->assertGrandTotal($html, 18.40);
         $this->assertStringNotContainsString('15.33€', $html);
     }
@@ -1099,21 +1292,26 @@ class ExpenseCategoryCatalogTest extends TestCase
             ->get(route('treasury.categories'))
             ->assertOk()
             ->assertSee('data-category-year-matrix', false)
-            ->assertSee('data-year-month-totals', false)
+            ->assertSee('data-year-kind-totals="debit"', false)
+            ->assertSee('data-year-kind-totals="credit"', false)
+            ->assertSee('data-year-kind-totals="treasury"', false)
             ->getContent();
 
         $this->assertYearCell($html, 'category:Péage', 1, 18.40);
         $this->assertYearCell($html, 'category:Péage', 4, 0.00);
         $this->assertYearCell($html, 'category:Carburant', 4, 24.00);
         $this->assertYearCell($html, 'category:Carburant', 6, 64.80);
-        $this->assertYearMonthTotal($html, 1, 18.40);
-        $this->assertYearMonthTotal($html, 4, 24.00);
-        $this->assertYearMonthTotal($html, 6, 64.80);
-        $this->assertYearMonthTotal($html, 2, 0.00);
-        $this->assertSame(1, preg_match(
-            '/data-year-grand-total[^>]*>\s*'.preg_quote('107.20€', '/').'/',
-            $html
-        ));
+        $this->assertYearMonthTotal($html, 'debit', 1, 18.40);
+        $this->assertYearMonthTotal($html, 'debit', 4, 24.00);
+        $this->assertYearMonthTotal($html, 'debit', 6, 64.80);
+        $this->assertYearMonthTotal($html, 'debit', 2, 0.00);
+        $this->assertYearMonthTotal($html, 'credit', 1, 0.00);
+        $this->assertYearMonthTotal($html, 'treasury', 1, -18.40);
+        $this->assertYearMonthTotal($html, 'treasury', 6, -64.80);
+        $this->assertYearGrandTotal($html, 'debit', 107.20);
+        $this->assertYearGrandTotal($html, 'credit', 0.00);
+        $this->assertYearGrandTotal($html, 'treasury', -107.20);
+        $this->assertGrandTotal($html, 107.20, 0.00, -107.20);
         $this->assertStringNotContainsString('36.80€', $html);
     }
 
@@ -1149,23 +1347,54 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertSame(1, preg_match($pattern, $html), "Missing year cell {$key} month {$month} = {$ttc}.");
     }
 
-    private function assertYearMonthTotal(string $html, int $month, float $ttc): void
+    private function assertYearMonthTotal(string $html, string $kind, int $month, float $ttc): void
     {
         $amount = number_format($ttc, 2, '.', '');
         $formatted = preg_quote(number_format($ttc, 2).'€', '/');
-        $pattern = '/data-year-month-total="'.$month.'"[^>]*data-amount="'.preg_quote($amount, '/').'"[^>]*>\s*'.$formatted.'/s';
+        $pattern = '/data-year-month-total="'.preg_quote($kind.':'.$month, '/').'"[^>]*data-amount="'.preg_quote($amount, '/').'"[^>]*>\s*'.$formatted.'/s';
 
-        $this->assertSame(1, preg_match($pattern, $html), "Missing month total {$month} = {$ttc}.");
+        $this->assertSame(1, preg_match($pattern, $html), "Missing {$kind} month total {$month} = {$ttc}.");
     }
 
-    private function assertGrandTotal(string $html, float $ttc): void
+    private function assertYearGrandTotal(string $html, string $kind, float $ttc): void
     {
-        $amount = preg_quote(number_format($ttc, 2).'€', '/');
-        $label = preg_quote(__('messages.total'), '/');
-        $pattern = '/data-catalog-grand-total[^>]*>\s*<h3>\s*'.$label.'\s*<strong[^>]*>'.$amount.'<\/strong>/s';
+        $formatted = preg_quote(number_format($ttc, 2).'€', '/');
+        $pattern = '/data-year-grand-total="'.preg_quote($kind, '/').'"[^>]*>\s*'.$formatted.'/';
 
-        $this->assertSame(1, preg_match($pattern, $html), "Missing header Total {$ttc}.");
+        $this->assertSame(1, preg_match($pattern, $html), "Missing {$kind} year grand total {$ttc}.");
+    }
+
+    private function assertGrandTotal(string $html, float $debit, ?float $credit = null, ?float $treasury = null): void
+    {
+        $credit ??= 0.0;
+        $treasury ??= round($credit - $debit, 2);
+
+        foreach ([
+            'debit' => $debit,
+            'credit' => $credit,
+            'treasury' => $treasury,
+        ] as $kind => $ttc) {
+            $amount = preg_quote(number_format($ttc, 2).'€', '/');
+            $pattern = '/data-catalog-total="'.preg_quote($kind, '/').'"[^>]*>.*?'.$amount.'/s';
+            $this->assertSame(1, preg_match($pattern, $html), "Missing header {$kind} total {$ttc}.");
+        }
+
         $this->assertStringNotContainsString(__('messages.expense_category_catalog'), $html);
+    }
+
+    private function catalogKindBlock(string $html, string $kind): string
+    {
+        $this->assertSame(
+            1,
+            preg_match(
+                '/<section[^>]*data-category-kind-block="'.preg_quote($kind, '/').'"[^>]*>.*?<\/section>/s',
+                $html,
+                $match
+            ),
+            "Missing catalog {$kind} block."
+        );
+
+        return $match[0];
     }
 
     private function assertModuleTabOrder(string $html): void
