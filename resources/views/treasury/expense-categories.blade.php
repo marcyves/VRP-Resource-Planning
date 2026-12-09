@@ -133,9 +133,28 @@
         @endforeach
     @endif
 
-    <header class="treasury-section-header" data-catalog-grand-total>
-        <h3>{{ __('messages.total') }} <strong class="treasury-section-header__total">@money($categoryTotalTtc)</strong></h3>
-    </header>
+    <div class="treasury-section-header category-treasury-totals" data-catalog-grand-total>
+        <div class="category-treasury-totals__list">
+            <div class="category-treasury-totals__item" data-catalog-total="debit">
+                <span class="category-treasury-totals__label">{{ __('messages.expense_category_total_debit') }}</span>
+                <strong class="treasury-section-header__total">@money($debitTotalTtc)</strong>
+            </div>
+            <div class="category-treasury-totals__item" data-catalog-total="credit">
+                <span class="category-treasury-totals__label">{{ __('messages.expense_category_total_credit') }}</span>
+                <strong class="treasury-section-header__total">@money($creditTotalTtc)</strong>
+            </div>
+            <div
+                class="category-treasury-totals__item category-treasury-totals__item--solde @if($treasuryTotalTtc >= 0) is-positive @else is-negative @endif"
+                data-catalog-total="treasury"
+            >
+                <span class="category-treasury-totals__label">
+                    {{ __('messages.expense_category_total_treasury') }}
+                    <span class="category-treasury-totals__hint">{{ __('messages.expense_category_total_treasury_hint') }}</span>
+                </span>
+                <strong class="treasury-section-header__total">@money($treasuryTotalTtc)</strong>
+            </div>
+        </div>
+    </div>
 
     <section id="expense-category-catalog" class="category-catalog-section" x-show="view === 'catalog'">
         @if($catalogEmpty && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)
@@ -143,109 +162,28 @@
                 <x-empty-state icon="layers">{{ __('messages.no_expense_category_catalog') }}</x-empty-state>
             </p>
         @else
-            <ul class="category-catalog">
-                @foreach($folders as $folder)
-                    <li class="category-catalog__group">
-                        <div class="category-catalog__row category-catalog__row--folder">
-                            <span class="category-catalog__icon" aria-hidden="true">
-                                <x-rune-icon name="folder" :size="18" />
-                            </span>
-                            <span class="category-catalog__name">{{ $folder->name }}</span>
-                            <span class="category-catalog__meta">{{ trans_choice('messages.expense_category_folder_count', $folder->categories->count(), ['count' => $folder->categories->count()]) }}</span>
-                            @include('treasury.partials.expense-category-totals', [
-                                'totals' => $folderTotals[$folder->id] ?? null,
-                                'totalsKey' => 'folder:'.$folder->name,
-                            ])
-                            @if($editMode)
-                                <div class="category-catalog__actions">
-                                    <form action="{{ route('treasury.category-folders.move', $folder) }}" method="post">
-                                        @csrf
-                                        <input type="hidden" name="direction" value="up" />
-                                        <button
-                                            class="icon icon--sort"
-                                            type="submit"
-                                            @disabled($loop->first)
-                                            aria-label="{{ __('messages.expense_category_folder_move_up') }}"
-                                        >
-                                            <x-rune-icon name="arrow-up" :size="16" />
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('treasury.category-folders.move', $folder) }}" method="post">
-                                        @csrf
-                                        <input type="hidden" name="direction" value="down" />
-                                        <button
-                                            class="icon icon--sort icon--sort-down"
-                                            type="submit"
-                                            @disabled($loop->last)
-                                            aria-label="{{ __('messages.expense_category_folder_move_down') }}"
-                                        >
-                                            <x-rune-icon name="arrow-up" :size="16" />
-                                        </button>
-                                    </form>
-                                    <button
-                                        type="button"
-                                        class="icon icon--edit"
-                                        aria-label="{{ __('messages.expense_category_folder_edit') }}"
-                                        data-category-dialog-open="folder-edit-dialog-{{ $folder->id }}"
-                                    >
-                                        <x-rune-icon name="edit" :size="18" />
-                                    </button>
-                                    <form
-                                        action="{{ route('treasury.category-folders.destroy', $folder) }}"
-                                        method="post"
-                                        onsubmit="return confirm(@js(__('messages.expense_category_folder_delete_confirm')));"
-                                    >
-                                        @csrf
-                                        @method('delete')
-                                        <x-button-delete :label="__('messages.expense_category_folder_delete')" />
-                                    </form>
-                                </div>
-                            @endif
-                        </div>
-                        @if($folder->categories->isEmpty())
-                            <p class="category-catalog__empty">{{ __('messages.expense_category_folder_empty') }}</p>
-                        @else
-                            <ul class="category-catalog__children">
-                                @include('treasury.partials.expense-category-kind-lists', [
-                                    'categories' => $folder->categories,
-                                    'editMode' => $editMode,
-                                ])
-                            </ul>
-                        @endif
-                    </li>
-                @endforeach
-
-                @if($showUnfiledGroup)
-                    @php
-                        $unfiledVisibleCount = $unfiledCategories->count() + $orphanTotals->count();
-                    @endphp
-                    <li class="category-catalog__group">
-                        <div class="category-catalog__row category-catalog__row--folder">
-                            <span class="category-catalog__icon" aria-hidden="true">
-                                <x-rune-icon name="inbox" :size="18" />
-                            </span>
-                            <span class="category-catalog__name">{{ __('messages.expense_category_folder_none') }}</span>
-                            <span class="category-catalog__meta">{{ trans_choice('messages.expense_category_folder_count', $unfiledVisibleCount, ['count' => $unfiledVisibleCount]) }}</span>
-                            @include('treasury.partials.expense-category-totals', [
-                                'totals' => $unfiledTotals,
-                                'totalsKey' => 'folder:unfiled',
-                            ])
-                            <div class="category-catalog__actions" aria-hidden="true"></div>
-                        </div>
-                        @if($unfiledCategories->isEmpty() && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)
-                            <p class="category-catalog__empty">{{ __('messages.expense_category_folder_empty') }}</p>
-                        @else
-                            <ul class="category-catalog__children">
-                                @include('treasury.partials.expense-category-kind-lists', [
-                                    'categories' => $unfiledCategories,
-                                    'editMode' => $editMode,
-                                    'includeUnfiledExtras' => true,
-                                ])
-                            </ul>
-                        @endif
-                    </li>
-                @endif
-            </ul>
+            @if($debitFolderGroups->isNotEmpty() || $showUnfiledDebit)
+                @include('treasury.partials.expense-category-kind-block', [
+                    'kind' => 'debit',
+                    'folderGroups' => $debitFolderGroups,
+                    'showUnfiled' => $showUnfiledDebit,
+                    'unfiledCategoriesForKind' => $unfiledDebitCategories,
+                    'unfiledTotalsForKind' => $unfiledDebitTotals,
+                    'includeUnfiledExtras' => true,
+                    'editMode' => $editMode,
+                ])
+            @endif
+            @if($creditFolderGroups->isNotEmpty() || $showUnfiledCredit)
+                @include('treasury.partials.expense-category-kind-block', [
+                    'kind' => 'credit',
+                    'folderGroups' => $creditFolderGroups,
+                    'showUnfiled' => $showUnfiledCredit,
+                    'unfiledCategoriesForKind' => $unfiledCreditCategories,
+                    'unfiledTotalsForKind' => $unfiledCreditTotals,
+                    'includeUnfiledExtras' => false,
+                    'editMode' => $editMode,
+                ])
+            @endif
         @endif
     </section>
 

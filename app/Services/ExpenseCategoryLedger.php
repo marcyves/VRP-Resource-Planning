@@ -42,7 +42,13 @@ class ExpenseCategoryLedger
      *     months: list<array{number: int, label: string}>,
      *     rows: list<array{key: string, name: string, label: string, is_credit: bool, months: array<int, float>, total: float}>,
      *     month_totals: array<int, float>,
-     *     grand_total: float
+     *     grand_total: float,
+     *     debit_month_totals: array<int, float>,
+     *     credit_month_totals: array<int, float>,
+     *     treasury_month_totals: array<int, float>,
+     *     debit_total: float,
+     *     credit_total: float,
+     *     treasury_total: float
      * }
      */
     public function yearMatrix(Collection $movementsByName, iterable $names, ?int $year, Collection|array $kindByName = []): array
@@ -50,7 +56,8 @@ class ExpenseCategoryLedger
         $locale = app()->getLocale();
         $labelYear = $year ?? (int) now()->format('Y');
         $months = [];
-        $monthTotals = [];
+        $debitMonthTotals = [];
+        $creditMonthTotals = [];
         $kinds = $kindByName instanceof Collection ? $kindByName : collect($kindByName);
 
         foreach (range(1, 12) as $number) {
@@ -58,7 +65,8 @@ class ExpenseCategoryLedger
                 'number' => $number,
                 'label' => Carbon::create($labelYear, $number, 1)->locale($locale)->translatedFormat('M'),
             ];
-            $monthTotals[$number] = 0.0;
+            $debitMonthTotals[$number] = 0.0;
+            $creditMonthTotals[$number] = 0.0;
         }
 
         $rows = [];
@@ -81,25 +89,45 @@ class ExpenseCategoryLedger
             }
 
             $total = round(array_sum($rowMonths), 2);
+            $isCredit = (bool) $kinds->get($name, false);
             foreach ($rowMonths as $month => $amount) {
-                $monthTotals[$month] = round($monthTotals[$month] + $amount, 2);
+                if ($isCredit) {
+                    $creditMonthTotals[$month] = round($creditMonthTotals[$month] + $amount, 2);
+                } else {
+                    $debitMonthTotals[$month] = round($debitMonthTotals[$month] + $amount, 2);
+                }
             }
 
             $rows[] = [
                 'key' => $name === '' ? 'category:uncategorized' : 'category:'.$name,
                 'name' => $name,
                 'label' => $name === '' ? __('messages.expense_uncategorized') : $name,
-                'is_credit' => (bool) $kinds->get($name, false),
+                'is_credit' => $isCredit,
                 'months' => $rowMonths,
                 'total' => $total,
             ];
         }
 
+        $treasuryMonthTotals = [];
+        foreach (range(1, 12) as $number) {
+            $treasuryMonthTotals[$number] = round($creditMonthTotals[$number] - $debitMonthTotals[$number], 2);
+        }
+
+        $debitTotal = round(array_sum($debitMonthTotals), 2);
+        $creditTotal = round(array_sum($creditMonthTotals), 2);
+        $treasuryTotal = round($creditTotal - $debitTotal, 2);
+
         return [
             'months' => $months,
             'rows' => $rows,
-            'month_totals' => $monthTotals,
-            'grand_total' => round(array_sum($monthTotals), 2),
+            'month_totals' => $treasuryMonthTotals,
+            'grand_total' => $treasuryTotal,
+            'debit_month_totals' => $debitMonthTotals,
+            'credit_month_totals' => $creditMonthTotals,
+            'treasury_month_totals' => $treasuryMonthTotals,
+            'debit_total' => $debitTotal,
+            'credit_total' => $creditTotal,
+            'treasury_total' => $treasuryTotal,
         ];
     }
 

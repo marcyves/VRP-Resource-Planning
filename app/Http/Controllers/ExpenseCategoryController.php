@@ -47,10 +47,6 @@ class ExpenseCategoryController extends Controller
             ->concat($unfiledCategories->pluck('name'))
             ->all();
 
-        $folderTotals = $folders->mapWithKeys(function (ExpenseCategoryFolder $folder) use ($totalsByName) {
-            return [$folder->id => $this->sumNamedTotals($totalsByName, $folder->categories->pluck('name'))];
-        });
-
         $orphanTotals = $totalsByName
             ->except(array_merge($catalogNames, ['']))
             ->map(fn (array $totals, mixed $name) => ['name' => (string) $name] + $totals)
@@ -58,18 +54,21 @@ class ExpenseCategoryController extends Controller
             ->values();
 
         $uncategorizedTotals = $this->totalsForName($totalsByName, '');
-        $unfiledTotals = $this->sumTotals([
-            $this->sumNamedTotals($totalsByName, $unfiledCategories->pluck('name')),
+        $unfiledDebitCategories = $unfiledCategories->filter(fn (ExpenseCategory $category) => $category->isDebit())->values();
+        $unfiledCreditCategories = $unfiledCategories->filter(fn (ExpenseCategory $category) => $category->isCredit())->values();
+        $unfiledDebitTotals = $this->sumTotals([
+            $this->sumNamedTotals($totalsByName, $unfiledDebitCategories->pluck('name')),
             $this->sumNamedTotals($totalsByName, $orphanTotals->pluck('name')),
             $uncategorizedTotals,
         ]);
-
-        $showUnfiledGroup = $unfiledCategories->isNotEmpty()
+        $unfiledCreditTotals = $this->sumNamedTotals($totalsByName, $unfiledCreditCategories->pluck('name'));
+        $showUnfiledDebit = $unfiledDebitCategories->isNotEmpty()
             || $orphanTotals->isNotEmpty()
-            || $uncategorizedTotals['count'] > 0
-            || $folders->isEmpty();
+            || $uncategorizedTotals['count'] > 0;
+        $showUnfiledCredit = $unfiledCreditCategories->isNotEmpty();
 
-        $categoryTotalTtc = $totalsByName->sum('amount_ttc');
+        $debitFolderGroups = $this->folderGroupsForKind($folders, $totalsByName, false);
+        $creditFolderGroups = $this->folderGroupsForKind($folders, $totalsByName, true);
 
         $kindByName = ExpenseCategory::where('company_id', $companyId)
             ->pluck('is_credit', 'name');
@@ -91,6 +90,9 @@ class ExpenseCategoryController extends Controller
         $yearNames = $debitNames->concat($creditNames);
         $yearMatrix = $ledgerService->yearMatrix($movementsByName, $yearNames, $year, $kindByName);
         $invoiceYearRow = $ledgerService->invoiceYearRow($companyId, $year);
+        $debitTotalTtc = $yearMatrix['debit_total'];
+        $creditTotalTtc = $yearMatrix['credit_total'];
+        $treasuryTotalTtc = $yearMatrix['treasury_total'];
 
         return view('treasury.expense-categories', compact(
             'current_year',
@@ -100,12 +102,19 @@ class ExpenseCategoryController extends Controller
             'catalogEmpty',
             'totalsByName',
             'movementsByName',
-            'folderTotals',
-            'unfiledTotals',
             'orphanTotals',
             'uncategorizedTotals',
-            'showUnfiledGroup',
-            'categoryTotalTtc',
+            'unfiledDebitCategories',
+            'unfiledCreditCategories',
+            'unfiledDebitTotals',
+            'unfiledCreditTotals',
+            'showUnfiledDebit',
+            'showUnfiledCredit',
+            'debitFolderGroups',
+            'creditFolderGroups',
+            'debitTotalTtc',
+            'creditTotalTtc',
+            'treasuryTotalTtc',
             'yearMatrix',
             'invoiceYearRow',
         ));
@@ -317,6 +326,38 @@ class ExpenseCategoryController extends Controller
         }
 
         return (int) $folderId;
+    }
+
+    /**
+     * @param  Collection<int, ExpenseCategoryFolder>  $folders
+     * @param  Collection<string, array{count: int, amount_ht: float, amount_ttc: float}>  $totalsByName
+     * @return Collection<int, array{folder: ExpenseCategoryFolder, categories: Collection<int, ExpenseCategory>, totals: array{count: int, amount_ht: float, amount_ttc: float}, show_actions: bool}>
+     */
+    private function folderGroupsForKind(Collection $folders, Collection $totalsByName, bool $credit): Collection
+    {
+        return $folders
+            ->map(function (ExpenseCategoryFolder $folder) use ($totalsByName, $credit) {
+                $categories = $folder->categories
+                    ->filter(fn (ExpenseCategory $category) => $category->isCredit() === $credit)
+                    ->values();
+
+                if ($categories->isEmpty()) {
+                    if ($credit || $folder->categories->isNotEmpty()) {
+                        return null;
+                    }
+                }
+
+                return [
+                    'folder' => $folder,
+                    'categories' => $categories,
+                    'totals' => $this->sumNamedTotals($totalsByName, $categories->pluck('name')),
+                    'show_actions' => $credit
+                        ? $folder->categories->every(fn (ExpenseCategory $category) => $category->isCredit())
+                        : true,
+                ];
+            })
+            ->filter()
+            ->values();
     }
 
     /**

@@ -593,6 +593,60 @@ main form.treasury-balance-form--inline .btn {
 
 .category-catalog-section {
     margin-bottom: var(--spacing-8);
+    display: grid;
+    gap: var(--spacing-6);
+}
+
+.category-treasury-totals {
+    align-items: stretch;
+}
+
+.category-treasury-totals__list {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-4) var(--spacing-8);
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.category-treasury-totals__item {
+    display: grid;
+    gap: 0.15rem;
+}
+
+.category-treasury-totals__label {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.category-treasury-totals__hint {
+    display: inline;
+    margin-left: 0.35rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-subtle);
+}
+
+.category-treasury-totals__item--solde.is-positive .treasury-section-header__total {
+    color: var(--value-income);
+}
+
+.category-treasury-totals__item--solde.is-negative .treasury-section-header__total {
+    color: var(--feedback-danger);
+}
+
+.category-catalog__kind-title {
+    margin: 0 0 var(--spacing-3);
+    color: var(--text-heading);
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
 }
 
 .category-catalog {
@@ -891,6 +945,38 @@ main form.treasury-balance-form--inline .btn {
 .category-year-table tfoot th:first-child,
 .category-year-table tfoot td:first-child {
     background: var(--surface-container-low);
+}
+
+.category-year-table tfoot tr + tr th,
+.category-year-table tfoot tr + tr td {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.category-year-table__hint {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--text-subtle);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.category-year-table tfoot td.is-positive,
+.category-year-table__treasury.is-positive th,
+.category-year-table__treasury.is-positive [data-year-grand-total] {
+    color: var(--value-income);
+}
+
+.category-year-table tfoot td.is-negative,
+.category-year-table__treasury.is-negative th,
+.category-year-table__treasury.is-negative [data-year-grand-total] {
+    color: var(--feedback-danger);
+}
+
+.category-year-table tfoot tr[data-year-kind-totals="credit"] th,
+.category-year-table tfoot tr[data-year-kind-totals="credit"] td {
+    color: var(--chip-success-text, #166534);
 }
 
 @media (max-width: 720px) {

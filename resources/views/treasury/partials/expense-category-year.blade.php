@@ -64,22 +64,52 @@
                 </tbody>
                 @if($yearRows->isNotEmpty())
                     <tfoot>
-                        <tr data-year-month-totals>
-                            <th scope="row">{{ __('messages.total') }}</th>
-                            @foreach($yearMatrix['months'] as $month)
-                                @php $amount = $yearMatrix['month_totals'][$month['number']] ?? 0.0; @endphp
-                                <td
-                                    class="money"
-                                    data-year-month-total="{{ $month['number'] }}"
-                                    data-amount="{{ number_format((float) $amount, 2, '.', '') }}"
-                                >
-                                    @money($amount)
+                        @foreach([
+                            'debit' => [
+                                'label' => __('messages.expense_category_total_debit'),
+                                'months' => $yearMatrix['debit_month_totals'],
+                                'total' => $yearMatrix['debit_total'],
+                            ],
+                            'credit' => [
+                                'label' => __('messages.expense_category_total_credit'),
+                                'months' => $yearMatrix['credit_month_totals'],
+                                'total' => $yearMatrix['credit_total'],
+                            ],
+                            'treasury' => [
+                                'label' => __('messages.expense_category_total_treasury'),
+                                'hint' => __('messages.expense_category_total_treasury_hint'),
+                                'months' => $yearMatrix['treasury_month_totals'],
+                                'total' => $yearMatrix['treasury_total'],
+                            ],
+                        ] as $kind => $footer)
+                            <tr
+                                data-year-kind-totals="{{ $kind }}"
+                                data-year-month-totals="{{ $kind }}"
+                                @if($kind === 'treasury')
+                                    class="category-year-table__treasury @if($footer['total'] >= 0) is-positive @else is-negative @endif"
+                                @endif
+                            >
+                                <th scope="row">
+                                    {{ $footer['label'] }}
+                                    @if(! empty($footer['hint']))
+                                        <span class="category-year-table__hint">{{ $footer['hint'] }}</span>
+                                    @endif
+                                </th>
+                                @foreach($yearMatrix['months'] as $month)
+                                    @php $amount = $footer['months'][$month['number']] ?? 0.0; @endphp
+                                    <td
+                                        class="money @if($kind === 'treasury' && $amount > 0) is-positive @elseif($kind === 'treasury' && $amount < 0) is-negative @endif"
+                                        data-year-month-total="{{ $kind }}:{{ $month['number'] }}"
+                                        data-amount="{{ number_format((float) $amount, 2, '.', '') }}"
+                                    >
+                                        @money($amount)
+                                    </td>
+                                @endforeach
+                                <td class="money" data-year-grand-total="{{ $kind }}">
+                                    @money($footer['total'])
                                 </td>
-                            @endforeach
-                            <td class="money" data-year-grand-total>
-                                @money($yearMatrix['grand_total'])
-                            </td>
-                        </tr>
+                            </tr>
+                        @endforeach
                     </tfoot>
                 @endif
             </table>
