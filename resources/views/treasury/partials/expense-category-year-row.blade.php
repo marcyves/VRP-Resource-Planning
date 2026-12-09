@@ -21,7 +21,7 @@
             @endif
         </td>
     @endforeach
-    <td class="money" data-year-row-total="{{ $row['key'] }}">
+    <td class="money category-year-table__total-col" data-year-row-total="{{ $row['key'] }}">
         @if($row['total'] > 0)
             @money($row['total'])
         @else

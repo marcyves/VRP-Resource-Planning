@@ -142,6 +142,8 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
     public function test_category_totals_page_groups_amounts_per_company_and_year(): void
     {
         $admin = $this->makeAdmin();
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Restaurant');
+        ExpenseCategory::rememberForCompany($admin->company_id, 'Hôtel');
         $this->makeReportExpense($admin, 1, 120, 'Restaurant');
         $this->makeReportExpense($admin, 3, 80, 'Restaurant');
         Expense::create([
@@ -181,14 +183,13 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
             ->assertDontSee(__('messages.expense_category_totals'), false)
             ->assertSee('data-catalog-totals="category:Restaurant"', false)
             ->assertSee('data-catalog-totals="category:Hôtel"', false)
-            ->assertSee('data-catalog-totals="category:uncategorized"', false)
+            ->assertDontSee('data-catalog-totals="category:uncategorized"', false)
             ->assertSee('Restaurant', false)
             ->assertSee('Hôtel', false)
-            ->assertSee(__('messages.expense_uncategorized'), false)
-            ->assertSee('200.00', false)
-            ->assertSee('60.00', false)
-            ->assertSee('15.00', false)
-            ->assertSee('275.00', false)
+            ->assertDontSee('200.00', false)
+            ->assertDontSee('60.00', false)
+            ->assertDontSee('15.00', false)
+            ->assertDontSee('275.00', false)
             ->assertDontSee('999.00', false)
             ->assertDontSee('500.00', false)
             ->assertSee(route('treasury.expenses.index'), false);

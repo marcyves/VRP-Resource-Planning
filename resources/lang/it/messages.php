@@ -295,7 +295,7 @@ return [
     'expense_category_folder_count' => ':count categoria|:count categorie',
     'expense_category_view' => 'Vista categorie',
     'expense_category_view_list' => 'Elenco',
-    'expense_category_view_year' => 'Anno',
+    'expense_category_view_year' => 'Annuale',
     'expense_category_movement_source' => 'Origine',
     'expense_category_movement_standalone' => 'Fuori nota',
     'expense_category_movement_bank' => 'Riconciliazione banca',

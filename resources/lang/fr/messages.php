@@ -405,7 +405,7 @@ return [
     'expense_category_folder_count' => ':count catégorie|:count catégories',
     'expense_category_view' => 'Vue des catégories',
     'expense_category_view_list' => 'Liste',
-    'expense_category_view_year' => 'Année',
+    'expense_category_view_year' => 'Annuel',
     'expense_category_movement_source' => 'Source',
     'expense_category_movement_standalone' => 'Hors note',
     'expense_category_movement_bank' => 'Pointage banque',

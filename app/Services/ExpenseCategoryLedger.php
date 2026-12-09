@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\BankReconciliation;
-use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Invoice;
 use Carbon\Carbon;
@@ -108,27 +107,55 @@ class ExpenseCategoryLedger
             ];
         }
 
-        $treasuryMonthTotals = [];
-        foreach (range(1, 12) as $number) {
-            $treasuryMonthTotals[$number] = round($creditMonthTotals[$number] - $debitMonthTotals[$number], 2);
+        return $this->withTreasuryTotals($months, $rows, $debitMonthTotals, $creditMonthTotals);
+    }
+
+    /**
+     * Fold issued invoices into credit month totals (crédit − débit includes Factures).
+     *
+     * @param  array{
+     *     months: list<array{number: int, label: string}>,
+     *     rows: list<array{key: string, name: string, label: string, is_credit: bool, months: array<int, float>, total: float}>,
+     *     month_totals: array<int, float>,
+     *     grand_total: float,
+     *     debit_month_totals: array<int, float>,
+     *     credit_month_totals: array<int, float>,
+     *     treasury_month_totals: array<int, float>,
+     *     debit_total: float,
+     *     credit_total: float,
+     *     treasury_total: float
+     * }  $matrix
+     * @param  array{key: string, label: string, months: array<int, float>, total: float}  $invoiceYearRow
+     * @return array{
+     *     months: list<array{number: int, label: string}>,
+     *     rows: list<array{key: string, name: string, label: string, is_credit: bool, months: array<int, float>, total: float}>,
+     *     month_totals: array<int, float>,
+     *     grand_total: float,
+     *     debit_month_totals: array<int, float>,
+     *     credit_month_totals: array<int, float>,
+     *     treasury_month_totals: array<int, float>,
+     *     debit_total: float,
+     *     credit_total: float,
+     *     treasury_total: float
+     * }
+     */
+    public function includeInvoicesInCredit(array $matrix, array $invoiceYearRow): array
+    {
+        $creditMonthTotals = $matrix['credit_month_totals'];
+
+        foreach (range(1, 12) as $month) {
+            $creditMonthTotals[$month] = round(
+                $creditMonthTotals[$month] + (float) ($invoiceYearRow['months'][$month] ?? 0.0),
+                2
+            );
         }
 
-        $debitTotal = round(array_sum($debitMonthTotals), 2);
-        $creditTotal = round(array_sum($creditMonthTotals), 2);
-        $treasuryTotal = round($creditTotal - $debitTotal, 2);
-
-        return [
-            'months' => $months,
-            'rows' => $rows,
-            'month_totals' => $treasuryMonthTotals,
-            'grand_total' => $treasuryTotal,
-            'debit_month_totals' => $debitMonthTotals,
-            'credit_month_totals' => $creditMonthTotals,
-            'treasury_month_totals' => $treasuryMonthTotals,
-            'debit_total' => $debitTotal,
-            'credit_total' => $creditTotal,
-            'treasury_total' => $treasuryTotal,
-        ];
+        return $this->withTreasuryTotals(
+            $matrix['months'],
+            $matrix['rows'],
+            $matrix['debit_month_totals'],
+            $creditMonthTotals,
+        );
     }
 
     /**
@@ -161,24 +188,13 @@ class ExpenseCategoryLedger
     }
 
     /**
+     * Category amounts come only from bank statement matches (relevé bancaire).
+     *
      * @return Collection<int, array<string, mixed>>
      */
     private function collectMovements(int $companyId, ?int $year): Collection
     {
-        $expenses = Expense::query()
-            ->where('company_id', $companyId)
-            ->with('report')
-            ->when($year, fn ($query) => $query->whereYear('expense_date', $year))
-            ->orderBy('expense_date')
-            ->orderBy('id')
-            ->get();
-
-        $movements = $expenses
-            ->map(fn (Expense $expense) => $this->expenseMovement($expense))
-            ->filter()
-            ->values();
-
-        $claimedExpenseIds = [];
+        $movements = collect();
         $matches = BankReconciliation::query()
             ->where('company_id', $companyId)
             ->where('reconcilable_type', ExpenseCategory::class)
@@ -201,13 +217,6 @@ class ExpenseCategoryLedger
                 continue;
             }
 
-            $twin = $this->matchingExpenseForBankCategory($expenses, $name, $ttc, $line->operation_date, $claimedExpenseIds);
-            if ($twin) {
-                $claimedExpenseIds[$twin->id] = true;
-
-                continue;
-            }
-
             $movements->push($this->bankMovement($name, $ttc, $line->operation_date, (string) $line->label));
         }
 
@@ -220,30 +229,48 @@ class ExpenseCategoryLedger
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @param  list<array{number: int, label: string}>  $months
+     * @param  list<array{key: string, name: string, label: string, is_credit: bool, months: array<int, float>, total: float}>  $rows
+     * @param  array<int, float>  $debitMonthTotals
+     * @param  array<int, float>  $creditMonthTotals
+     * @return array{
+     *     months: list<array{number: int, label: string}>,
+     *     rows: list<array{key: string, name: string, label: string, is_credit: bool, months: array<int, float>, total: float}>,
+     *     month_totals: array<int, float>,
+     *     grand_total: float,
+     *     debit_month_totals: array<int, float>,
+     *     credit_month_totals: array<int, float>,
+     *     treasury_month_totals: array<int, float>,
+     *     debit_total: float,
+     *     credit_total: float,
+     *     treasury_total: float
+     * }
      */
-    private function expenseMovement(Expense $expense): ?array
+    private function withTreasuryTotals(array $months, array $rows, array $debitMonthTotals, array $creditMonthTotals): array
     {
-        if (! $expense->expense_date) {
-            return null;
+        $treasuryMonthTotals = [];
+        foreach (range(1, 12) as $number) {
+            $treasuryMonthTotals[$number] = round(
+                ($creditMonthTotals[$number] ?? 0.0) - ($debitMonthTotals[$number] ?? 0.0),
+                2
+            );
         }
 
-        $date = Carbon::parse($expense->expense_date);
-        $isReport = filled($expense->expense_report_id);
-        $period = $expense->report?->periodLabel();
+        $debitTotal = round(array_sum($debitMonthTotals), 2);
+        $creditTotal = round(array_sum($creditMonthTotals), 2);
+        $treasuryTotal = round($creditTotal - $debitTotal, 2);
 
         return [
-            'category' => filled($expense->category) ? (string) $expense->category : '',
-            'date' => $date->toDateString(),
-            'date_label' => $date->format('d/m/Y'),
-            'month' => (int) $date->month,
-            'amount_ht' => $expense->amountHt(),
-            'amount_ttc' => $expense->amountTtc(),
-            'source' => $isReport ? 'expense_report' : 'standalone',
-            'source_label' => $isReport
-                ? __('messages.bank_match_expense_report', ['period' => $period ?: $date->format('Y-m')])
-                : __('messages.expense_category_movement_standalone'),
-            'label' => (string) $expense->label,
+            'months' => $months,
+            'rows' => $rows,
+            'month_totals' => $treasuryMonthTotals,
+            'grand_total' => $treasuryTotal,
+            'debit_month_totals' => $debitMonthTotals,
+            'credit_month_totals' => $creditMonthTotals,
+            'treasury_month_totals' => $treasuryMonthTotals,
+            'debit_total' => $debitTotal,
+            'credit_total' => $creditTotal,
+            'treasury_total' => $treasuryTotal,
         ];
     }
 
@@ -265,47 +292,5 @@ class ExpenseCategoryLedger
             'source_label' => __('messages.expense_category_movement_bank'),
             'label' => $label,
         ];
-    }
-
-    /**
-     * @param  Collection<int, Expense>  $expenses
-     * @param  array<int, true>  $claimedExpenseIds
-     */
-    private function matchingExpenseForBankCategory(
-        Collection $expenses,
-        string $name,
-        float $ttc,
-        mixed $operationDate,
-        array $claimedExpenseIds,
-    ): ?Expense {
-        $opDate = Carbon::parse($operationDate);
-        $from = $opDate->copy()->subDays(45);
-        $to = $opDate->copy()->addDays(45);
-
-        return $expenses->first(function (Expense $expense) use ($name, $ttc, $from, $to, $claimedExpenseIds) {
-            if (isset($claimedExpenseIds[$expense->id])) {
-                return false;
-            }
-
-            if ((filled($expense->category) ? $expense->category : '') !== $name) {
-                return false;
-            }
-
-            if (abs($expense->amountTtc() - $ttc) > 0.02) {
-                return false;
-            }
-
-            foreach ([$expense->expense_date, $expense->payment_date] as $date) {
-                if (! $date) {
-                    continue;
-                }
-
-                if (Carbon::parse($date)->between($from, $to)) {
-                    return true;
-                }
-            }
-
-            return false;
-        });
     }
 }
