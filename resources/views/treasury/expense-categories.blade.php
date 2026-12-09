@@ -14,47 +14,70 @@
     <x-treasury-module-tabs active="categories" />
 
     <div class="category-page" x-data="{ view: 'catalog' }">
-    <section class="page-toolbar">
-        <div class="page-toolbar__period">
-        <x-year-filter />
-        <nav class="category-view-toggle" aria-label="{{ __('messages.expense_category_view') }}">
-            <button
-                type="button"
-                class="category-view-toggle__button"
-                data-category-view="catalog"
-                :class="{ 'is-active': view === 'catalog' }"
-                :aria-pressed="(view === 'catalog').toString()"
-                @click="view = 'catalog'"
-            >
-                <x-rune-icon name="layers" :size="16" />
-                {{ __('messages.expense_category_view_list') }}
-            </button>
-            <button
-                type="button"
-                class="category-view-toggle__button"
-                data-category-view="year"
-                :class="{ 'is-active': view === 'year' }"
-                :aria-pressed="(view === 'year').toString()"
-                @click="view = 'year'"
-            >
-                <x-rune-icon name="calendar" :size="16" />
-                {{ __('messages.expense_category_view_year') }}
-            </button>
-        </nav>
-        </div>
-        @if($editMode)
-            <div class="page-toolbar__actions">
-                <button type="button" class="btn btn-secondary" data-category-dialog-open="folder-add-dialog">
-                    <x-rune-icon name="folder" :size="16" />
-                    {{ __('messages.expense_category_folder_create') }}
+    <section class="category-toolbar-box" data-catalog-grand-total>
+        <div class="category-toolbar-box__bar">
+            <div class="page-toolbar__period">
+            <x-year-filter />
+            <nav class="category-view-toggle" aria-label="{{ __('messages.expense_category_view') }}">
+                <button
+                    type="button"
+                    class="category-view-toggle__button"
+                    data-category-view="catalog"
+                    :class="{ 'is-active': view === 'catalog' }"
+                    :aria-pressed="(view === 'catalog').toString()"
+                    @click="view = 'catalog'"
+                >
+                    <x-rune-icon name="layers" :size="16" />
+                    {{ __('messages.expense_category_view_list') }}
                 </button>
-                <button type="button" class="btn btn-primary" data-category-dialog-open="category-add-dialog">
-                    <x-rune-icon name="add" :size="16" />
-                    {{ __('messages.expense_category_create') }}
+                <button
+                    type="button"
+                    class="category-view-toggle__button"
+                    data-category-view="year"
+                    :class="{ 'is-active': view === 'year' }"
+                    :aria-pressed="(view === 'year').toString()"
+                    @click="view = 'year'"
+                >
+                    <x-rune-icon name="calendar" :size="16" />
+                    {{ __('messages.expense_category_view_year') }}
                 </button>
-                <a class="btn btn-primary" href="{{ route('treasury.expenses.create') }}">{{ __('messages.expense_create') }}</a>
+            </nav>
             </div>
-        @endif
+            @if($editMode)
+                <div class="page-toolbar__actions">
+                    <button type="button" class="btn btn-secondary" data-category-dialog-open="folder-add-dialog">
+                        <x-rune-icon name="folder" :size="16" />
+                        {{ __('messages.expense_category_folder_create') }}
+                    </button>
+                    <button type="button" class="btn btn-primary" data-category-dialog-open="category-add-dialog">
+                        <x-rune-icon name="add" :size="16" />
+                        {{ __('messages.expense_category_create') }}
+                    </button>
+                </div>
+            @endif
+        </div>
+        <div class="category-toolbar-box__totals category-treasury-totals">
+            <div class="category-treasury-totals__list">
+                <div class="category-treasury-totals__item" data-catalog-total="debit">
+                    <span class="category-treasury-totals__label">{{ __('messages.expense_category_total_debit') }}</span>
+                    <strong class="treasury-section-header__total">@money($debitTotalTtc)</strong>
+                </div>
+                <div class="category-treasury-totals__item" data-catalog-total="credit">
+                    <span class="category-treasury-totals__label">{{ __('messages.expense_category_total_credit') }}</span>
+                    <strong class="treasury-section-header__total">@money($creditTotalTtc)</strong>
+                </div>
+                <div
+                    class="category-treasury-totals__item category-treasury-totals__item--solde @if($treasuryTotalTtc >= 0) is-positive @else is-negative @endif"
+                    data-catalog-total="treasury"
+                >
+                    <span class="category-treasury-totals__label">
+                        {{ __('messages.expense_category_total_treasury') }}
+                        <span class="category-treasury-totals__hint">{{ __('messages.expense_category_total_treasury_hint') }}</span>
+                    </span>
+                    <strong class="treasury-section-header__total">@money($treasuryTotalTtc)</strong>
+                </div>
+            </div>
+        </div>
     </section>
 
     @if($editMode)
@@ -132,29 +155,6 @@
             @include('treasury.partials.expense-category-edit-dialog', ['category' => $category, 'folders' => $folders, 'open' => $openCategoryEditId === $category->id])
         @endforeach
     @endif
-
-    <div class="treasury-section-header category-treasury-totals" data-catalog-grand-total>
-        <div class="category-treasury-totals__list">
-            <div class="category-treasury-totals__item" data-catalog-total="debit">
-                <span class="category-treasury-totals__label">{{ __('messages.expense_category_total_debit') }}</span>
-                <strong class="treasury-section-header__total">@money($debitTotalTtc)</strong>
-            </div>
-            <div class="category-treasury-totals__item" data-catalog-total="credit">
-                <span class="category-treasury-totals__label">{{ __('messages.expense_category_total_credit') }}</span>
-                <strong class="treasury-section-header__total">@money($creditTotalTtc)</strong>
-            </div>
-            <div
-                class="category-treasury-totals__item category-treasury-totals__item--solde @if($treasuryTotalTtc >= 0) is-positive @else is-negative @endif"
-                data-catalog-total="treasury"
-            >
-                <span class="category-treasury-totals__label">
-                    {{ __('messages.expense_category_total_treasury') }}
-                    <span class="category-treasury-totals__hint">{{ __('messages.expense_category_total_treasury_hint') }}</span>
-                </span>
-                <strong class="treasury-section-header__total">@money($treasuryTotalTtc)</strong>
-            </div>
-        </div>
-    </div>
 
     <section id="expense-category-catalog" class="category-catalog-section" x-show="view === 'catalog'">
         @if($catalogEmpty && $orphanTotals->isEmpty() && $uncategorizedTotals['count'] === 0)

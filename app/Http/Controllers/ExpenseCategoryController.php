@@ -90,6 +90,7 @@ class ExpenseCategoryController extends Controller
         $yearNames = $debitNames->concat($creditNames);
         $yearMatrix = $ledgerService->yearMatrix($movementsByName, $yearNames, $year, $kindByName);
         $invoiceYearRow = $ledgerService->invoiceYearRow($companyId, $year);
+        $yearMatrix = $ledgerService->includeInvoicesInCredit($yearMatrix, $invoiceYearRow);
         $debitTotalTtc = $yearMatrix['debit_total'];
         $creditTotalTtc = $yearMatrix['credit_total'];
         $treasuryTotalTtc = $yearMatrix['treasury_total'];

@@ -389,7 +389,7 @@ return [
     'expense_category_folder_count' => ':count category|:count categories',
     'expense_category_view' => 'Category view',
     'expense_category_view_list' => 'List',
-    'expense_category_view_year' => 'Year',
+    'expense_category_view_year' => 'Yearly',
     'expense_category_movement_source' => 'Source',
     'expense_category_movement_standalone' => 'Standalone',
     'expense_category_movement_bank' => 'Bank match',

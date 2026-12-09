@@ -25,7 +25,7 @@
                         @foreach($yearMatrix['months'] as $month)
                             <th scope="col" class="money" data-year-month-label="{{ $month['number'] }}">{{ $month['label'] }}</th>
                         @endforeach
-                        <th scope="col" class="money">{{ __('messages.total') }}</th>
+                        <th scope="col" class="money category-year-table__total-col">{{ __('messages.total') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -36,7 +36,7 @@
                             'months' => $yearMatrix['months'],
                         ])
                     @endforeach
-                    @if($creditYearRows->isNotEmpty() && $debitYearRows->isNotEmpty())
+                    @if($debitYearRows->isNotEmpty() && ($creditYearRows->isNotEmpty() || $invoiceYearRow))
                         <tr class="category-year-table__kind-break" data-year-kind-break="credit">
                             <td colspan="{{ $colspan }}"></td>
                         </tr>
@@ -49,11 +49,6 @@
                         ])
                     @endforeach
                     @if($invoiceYearRow)
-                        @if($yearRows->isNotEmpty())
-                            <tr class="category-year-table__kind-break" data-year-kind-break="invoices">
-                                <td colspan="{{ $colspan }}"></td>
-                            </tr>
-                        @endif
                         @include('treasury.partials.expense-category-year-row', [
                             'row' => $invoiceYearRow,
                             'kind' => 'invoices',
@@ -61,8 +56,13 @@
                             'showKindBadge' => false,
                         ])
                     @endif
+                    @if($yearRows->isNotEmpty() || $invoiceYearRow)
+                        <tr class="category-year-table__totals-gap" data-year-kind-break="totals">
+                            <td colspan="{{ $colspan }}"></td>
+                        </tr>
+                    @endif
                 </tbody>
-                @if($yearRows->isNotEmpty())
+                @if($yearRows->isNotEmpty() || $invoiceYearRow)
                     <tfoot>
                         @foreach([
                             'debit' => [
@@ -105,7 +105,7 @@
                                         @money($amount)
                                     </td>
                                 @endforeach
-                                <td class="money" data-year-grand-total="{{ $kind }}">
+                                <td class="money category-year-table__total-col" data-year-grand-total="{{ $kind }}">
                                     @money($footer['total'])
                                 </td>
                             </tr>
