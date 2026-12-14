@@ -24,10 +24,10 @@ Le parcours bancaire relie les opérations réelles aux enregistrements VRP sans
 | Détail d'un relevé importé | `/treasury/bank/imports/{import}` | `BankController@show`, `resources/views/treasury/bank/show.blade.php` |
 | Note de frais | `/treasury/reports/{expenseReport}` | `TreasuryController@showReport`, `resources/views/treasury/report.blade.php` |
 | Dépenses | `/treasury/expenses` | `TreasuryController@expenses`, `resources/views/treasury/expenses.blade.php` |
-| Totaux par catégorie | `/treasury/expenses/categories` | `ExpenseCategoryController@index`, `resources/views/treasury/expense-categories.blade.php` |
+| Catégories | `/treasury/categories` | `ExpenseCategoryController@index`, `resources/views/treasury/expense-categories.blade.php` |
 | Créer / modifier une dépense | `/treasury/expenses/create`, `/treasury/expenses/{expense}/edit` | `TreasuryController`, `resources/views/treasury/expense-form.blade.php` |
 
-Les anciennes URLs `/treasury/reconciliation*` redirigent vers les écrans banque.
+Les anciennes URLs `/treasury/reconciliation*` redirigent vers les écrans banque. `GET /treasury/expenses/categories` redirige vers `/treasury/categories`.
 
 ## Dépenses et notes de frais
 
@@ -38,27 +38,28 @@ Les sorties sont limitées à l'entreprise (`expenses.company_id`, `expense_repo
 | Ligne de note | `expenses.expense_report_id` renseigné | `/treasury` `#expense-reports` |
 | Dépense hors note | `expense_report_id` null | `#standalone-expenses` |
 
-L'année de la synthèse est `current_year` en session. La valeur `all` utilise quand même l'année civile courante pour la carte de solde, la liste des notes et les dépenses hors note. `/treasury/expenses` affiche le total TTC annuel des notes de frais (hors lignes autonomes) et un onglet **Catégories** sur `/treasury/expenses/categories` : catalogue (création, modification, suppression, tri, dossiers) et totaux HT/TTC par catégorie pour toutes les dépenses de l'année.
+L'année de la synthèse est `current_year` en session. La valeur `all` utilise quand même l'année civile courante pour la carte de solde, la liste des notes et les dépenses hors note. `/treasury/expenses` affiche le total TTC annuel des notes de frais (hors lignes autonomes). Le catalogue des catégories est un onglet de **Factures**, pas de Dépenses — voir [Catégories de dépenses](#catégories-de-dépenses).
 
 ### Création et édition
 
 Les boutons (créer, modifier, supprimer, valider, payer) ne s'affichent qu'en mode `Edit` (`User::getMode()`). `TreasuryController` ne vérifie **pas** ce mode. Tout utilisateur du tenant qui peut appeler la route peut écrire. Un enregistrement d'une autre entreprise renvoie **403**.
 
-`GET /treasury/expenses/create` (bouton **Créer une dépense**) ne passe pas `standalone=1` : **Inclure dans une note de frais mensuelle** est donc coché au départ. Le décocher pour une dépense hors note ; la date de paiement n'apparaît que dans ce cas. Le bouton **Créer une dépense hors note** ouvre `?standalone=1` (case décochée). À l'édition d'une dépense hors note, la case reste décochée. Dans les deux cas le champ **Catégorie** est le même que pour une note de frais (datalist des catégories de l'entreprise, nouveau nom possible). `?report_id=` préremplit cette note et renvoie **403** si le statut n'est pas `draft`.
+`GET /treasury/expenses/create` (bouton **Créer une dépense**) ne passe pas `standalone=1` : **Inclure dans une note de frais mensuelle** est donc coché au départ. Le décocher pour une dépense hors note ; la date de paiement n'apparaît que dans ce cas. Le bouton **Créer une dépense hors note** ouvre `?standalone=1` (case décochée). À l'édition d'une dépense hors note, la case reste décochée. Le champ **Catégorie** propose les noms **débit** du catalogue, plus les noms déjà utilisés sur des dépenses ; les catégories crédit en sont absentes. Un nouveau nom est enregistré par `ExpenseCategory::rememberForCompany` comme ligne débit (`is_credit` false), sans dossier. `?report_id=` préremplit cette note et renvoie **403** si le statut n'est pas `draft`.
 
 | Champ | Contrainte |
 |-------|------------|
 | `expense_date`, `label` | Obligatoires. Libellé max 255 |
 | `amount` | Numérique ≥ 0, obligatoire. C'est le montant **TTC** des totaux, du PDF et du rapprochement |
-| `tax_amount` | Numérique optionnel **0–100**. C'est un **pourcentage de TVA**, pas un montant (libellé « TVA % »). Vide → **20** en base. HT affiché = `amount / (1 + pourcentage/100)` |
+| `tax_amount` | Numérique optionnel **0–100**. C'est un **pourcentage de TVA**, pas un montant (libellé « TVA % »). Vide → **20** en base. HT = `amount / (1 + pourcentage/100)`, sauf TVA non récupérable |
+| `vat_non_recoverable` | Case optionnelle. Cochée, `Expense::amountHt()` renvoie le TTC (la note traite le HT comme égal au TTC). Un taux stocké à 0 fait de même |
 | `payment_date` | Hors note seulement. Forcé à `null` dès que la ligne est sur une note |
-| `vendor`, `category`, `payment_method` | Optionnels, max 255. La liste fournisseur reprend les valeurs déjà saisies. La catégorie reste sur `expenses.category` ; le catalogue par entreprise (`expense_categories`, dossiers optionnels, `sort_order`) alimente la datalist et **la liste complète** du rapprochement bancaire, y compris les noms jamais utilisés sur une note de frais (un nouveau nom reste possible) |
+| `vendor`, `category`, `payment_method` | Optionnels, max 255. La liste fournisseur reprend les valeurs déjà saisies. `expenses.category` stocke le nom. La datalist du formulaire ne contient que les catégories **débit** du catalogue, plus les noms déjà utilisés ; les catégories crédit en sont absentes. Un nouveau nom est créé en débit (`is_credit` false), sans dossier |
 | `notes` | Validé et fillable, mais le formulaire **n'a pas de champ notes** |
 | Lien note | Case `include_in_expense_report` **ou** `expense_report_id` posté. Le mois vient de `expense_date` via `firstOrCreate` sur `(company_id, year, month)`, sauf un envoi non récurrent qui fournit `expense_report_id` (cet id est utilisé tel quel) |
 
 **Récurrence** (`is_recurring`, fréquence `monthly` ou `yearly`, `recurring_until` à partir de `expense_date`) : `store` insère une ligne par période, de la date de début jusqu'à `recurring_until` inclus (`addMonthNoOverflow` / `addYearNoOverflow`). Chaque ligne résout la note de son propre mois si la case est cochée. `update` réécrit **cette ligne seulement** et ne génère pas le reste de la série.
 
-Une ligne déjà rattachée à une note ne se modifie ou ne se supprime que tant que la note est `draft` (sinon **403**). Le formulaire d'édition reposte un `expense_report_id` caché, et le serveur traite tout id renseigné comme un rattachement : décocher **Inclure dans une note de frais mensuelle** ne détache **pas** la ligne.
+Une ligne rattachée à une note se modifie ou se supprime tant que la note est `draft` ou `validated`. Une note `paid` renvoie **403** (`ensureExpenseIsEditable`). Les lignes hors note restent modifiables. Enregistrer une modification, ou supprimer une ligne, sur une note `validated` la repasse en `draft` et efface `submitted_at` (`reopenValidatedReport`). Si la modification rattache aussi la ligne à une autre note validée, celle-ci est rouverte. Le formulaire d'édition reposte un `expense_report_id` caché, et le serveur traite tout id renseigné comme un rattachement : décocher **Inclure dans une note de frais mensuelle** ne détache **pas** la ligne.
 
 `store` n'exige **pas** que la note cible soit `draft`. `firstOrCreate` rattache une nouvelle ligne à une note déjà validée ou payée pour ce mois. Le parcours `?report_id=` est celui qui contrôle le brouillon.
 
@@ -86,6 +87,33 @@ Valider une note payée renvoie **403**. Payer une note qui n'est ni `validated`
 
 `InvoiceDashboardService` et `BankBalanceService` préfèrent toujours le compte de facturation **actif**. Ne pas lire cette carte comme ce solde bancaire.
 
+## Catégories de dépenses
+
+Les catégories sont limitées à l'entreprise (`expense_categories.company_id`). L'écran est un onglet de **Factures** (`treasury-module-tabs` : Factures, Synthèse, Catégories), route `GET /treasury/categories`. L'entrée **Factures** de la sidebar reste active sur cet écran.
+
+Les boutons créer, modifier, supprimer et trier ne s'affichent qu'en mode `Edit`. Le contrôleur ne vérifie pas ce mode. Une catégorie ou un dossier d'une autre entreprise renvoie **403**.
+
+| Nature | Stockage | Où elle est proposée |
+|--------|----------|----------------------|
+| Débit (défaut) | `is_credit` false | Datalist du formulaire de dépense, et lignes de relevé au débit |
+| Crédit | `is_credit` true | Lignes de relevé au crédit seulement. Absente du formulaire de dépense |
+
+Les noms sont uniques par entreprise, comparaison insensible à la casse (max 255). Les dossiers (`expense_category_folders`) sont optionnels et uniques de la même façon. Un dossier peut contenir les deux natures. Le tri déplace une catégorie parmi les voisines qui partagent son dossier **et** sa nature. Supprimer un dossier efface `folder_id` sur ses catégories et les ajoute à la liste sans dossier. Les catégories ne sont pas supprimées. Supprimer une catégorie qui a déjà des rapprochements bancaires est refusé. Le flash d'erreur est « Impossible de supprimer : cette catégorie est utilisée dans un rapprochement bancaire. » La ligne reste. Renommer met à jour `expenses.category` de l'entreprise, de l'ancien nom vers le nouveau.
+
+La page a deux vues côté client (Alpine, non mémorisées) : **Liste** et **Annuel**.
+
+Les montants viennent uniquement des rapprochements bancaires dont la cible est la catégorie (`ExpenseCategoryLedger`). Renseigner **Catégorie** sur une dépense ne change pas ces totaux. L'année est `current_year` en session. La valeur `all` enlève le filtre d'année : toutes les `operation_date` de relevé sont prises. Chaque mouvement est `matched_amount` (TTC), daté par cette opération, libellé par la ligne de relevé. La liste n'affiche que le TTC. Déplier une ligne montre la date, le libellé du relevé, la source **Pointage banque** et le TTC. Les rapprochements dont le nom n'est plus dans le catalogue, et un nom vide, restent dans le débit **sans dossier**.
+
+La matrice annuelle liste les catégories débit, puis les catégories crédit, puis une ligne **Factures**. Cette ligne est toutes les factures de l'entreprise qui ont une `bill_date` dans la même année, sommées avec `Invoice::amountTtc()` par mois. Ce n'est pas une catégorie du catalogue, et elle n'est pas limitée aux factures payées. La barre d'outils reprend les trois totaux du pied de tableau :
+
+| Ligne | Formule |
+|-------|---------|
+| Débit | Somme des mois des catégories débit |
+| Crédit | Somme des mois des catégories crédit **plus** la ligne Factures |
+| Trésorerie | Crédit − débit |
+
+Un total de trésorerie positif est teinté positif ; un total négatif est teinté négatif. Les catégories crédit portent un badge crédit vert. Les catégories débit n'ont pas de badge de nature.
+
 ## Montants de facture et fichiers PDF
 
 Les factures stockent leur `amount` principal en **TTC** dans les parcours actuels de création et d'édition. Le formulaire de création met le **HT** sur la ligne du PDF ; règles, ligne à la demande et piège `cmd=detailed` : [Montants de facture](v2-facturation-par-ecole.md#montants-de-facture). `Invoice::amountHt()` et `Invoice::amountTtc()` normalisent l'édition et le rapprochement bancaire, y compris pour d'anciennes factures planning dont le montant stocké peut correspondre au total HT. Le pied du PDF utilise ces deux méthodes (Total HT, TVA 20 %, Total TTC) et ne somme pas les lignes de désignation.
@@ -100,11 +128,12 @@ La liste des factures affiche `invoices.comment` sous la description. Périmètr
 
 ## Parcours d'import bancaire
 
-1. Créer une banque, puis un compte bancaire rattaché.
-2. Marquer éventuellement un compte comme **compte bancaire de facturation** de l'entreprise.
-3. Importer un relevé depuis `/treasury/bank`.
-4. Vérifier les lignes analysées sur le détail d'import.
-5. Rapprocher chaque ligne non lettrée avec une facture, un groupe de factures, une dépense ou une note de frais suggérée.
+1. Créer une banque sur `/treasury/bank`.
+2. Ajouter un compte depuis la carte **+** de cette banque. Le numéro de compte est obligatoire (max 64). Libellé, date d'ouverture, montant d'ouverture, RIB et IBAN sont optionnels.
+3. Marquer éventuellement un compte comme **compte bancaire de facturation** de l'entreprise, depuis la carte du compte.
+4. Importer un relevé depuis cette même carte (`.xlsx`, max 10 Mo). Un import réussi ouvre l'écran du relevé.
+5. Vérifier les lignes analysées. Supprimer un import depuis le tableau d'historique sur `/treasury/bank`. L'écran du relevé n'a pas de bouton supprimer. `DELETE /treasury/bank/imports/{import}` est ce que le bouton de l'historique appelle.
+6. Rapprocher chaque ligne qui n'est pas entièrement lettrée.
 
 ### Contraintes d'import
 
@@ -127,11 +156,15 @@ Le parser crée un `BankStatementImport` et une `BankStatementLine` par opérati
 | Crédit | Groupe de factures | Au moins deux factures, même école, total TTC à 0,02 EUR près de la ligne bancaire |
 | Débit | Dépense hors note | Dépense de la même entreprise, `expense_report_id` null, sans rapprochement bancaire existant. Les lignes d’une note de frais sont omises : elles ont été payées sur le compte personnel |
 | Débit | Note de frais | Les notes suggérées appartiennent à la même entreprise, sans rapprochement existant, avec statut `validated` ou `paid`. On pointe le **remboursement** de la note. L’interface n’affiche que la mention de la note de frais et son mois, jamais le détail des dépenses |
-| Débit | Catégorie | Tout le catalogue `expense_categories` de l’entreprise (y compris les noms nouveaux, réordonnés ou rangés en dossier), pas seulement ceux déjà utilisés sur une note de frais. Le pointage n’a pas d’effet sur la note |
+| Débit ou crédit | Catégorie de la même nature | Catalogue filtré par `is_credit` selon la ligne (`expenseCategoryCandidates`). Les titres de dossier sont des libellés d'optgroup. Le texte de l'option est le nom de la catégorie seul. `matched_amount` est le montant absolu de la ligne, pas le reste. Aucun effet sur les dépenses, les factures ou les notes. Une nature incompatible est refusée |
 
 Les suggestions automatiques privilégient les montants à **0,02 EUR** près du **reste à pointer** et les dates dans une fenêtre de **45 jours**. Pour les crédits de facture, le montant comparé est TTC, même lorsqu'une ligne ancienne nécessite une normalisation HT/TTC. Si aucune suggestion stricte n'existe, l'écran peut afficher d'autres factures non rapprochées dont le TTC tient dans le reste : il faut donc vérifier montant, date et libellé avant validation.
 
-Une ligne bancaire est considérée comme totalement rapprochée quand la somme des `matched_amount` est à **0,02 EUR** près du montant absolu de la ligne (`BankStatementLine::isReconciled()`). Tant que le reste est supérieur à 0,02 EUR, l'écran affiche **Pointage partiel** et le **reste à pointer**.
+Les suggestions de factures sont en plus limitées à `bill_date` du **1er décembre de l'année civile précédente** au **31 décembre de l'année civile en cours** (`now()->year`, pas l'année de session). Une ligne au crédit propose factures, groupes de factures et catégories crédit. Une ligne au débit propose dépenses hors note, notes de frais et catégories débit.
+
+Une ligne bancaire est totalement rapprochée quand la somme des `matched_amount` est à **0,02 EUR** près du montant absolu de la ligne (`BankStatementLine::isReconciled()`). Tant que le reste est supérieur à 0,02 EUR, l'écran affiche **Pointage partiel** et le **reste à pointer**. Seuls les pointages de facture enregistrent le TTC de chaque facture et doivent tenir dans ce reste. Une dépense, une note de frais ou une catégorie enregistre le montant absolu entier de la ligne et ne contrôle pas le reste. Ne pas pointer une catégorie sur une ligne qui a déjà un pointage partiel de factures : la catégorie ajoute le montant entier de la ligne par-dessus les factures déjà liées.
+
+Chaque ligne qui n'est pas entièrement lettrée garde sa propre liste. En mode `Edit`, dès qu'au moins une telle ligne est à l'écran, une colonne de cases et un bouton **Pointer** envoient `line_ids[]` et `match_refs[{id de ligne}]` vers `POST /treasury/bank/imports/{import}/match` (`BankController@matchMany`). Choisir une valeur coche la ligne. Les lignes sans choix sont ignorées. Chaque ligne sélectionnée est traitée seule : un succès antérieur est conservé si une ligne suivante échoue. Toutes les lignes sélectionnées rapprochées → succès groupé (une seule ligne utilise le flash habituel, y compris le texte de reste). Certaines ignorées → flash avec les comptes rapprochés et ignorés. Aucune rapprochée → flash d'erreur.
 
 ## Effets de bord
 
@@ -139,7 +172,8 @@ Le rapprochement ne crée pas seulement un lien :
 
 - une facture rapprochée reçoit `Invoice::paid_at` à la date de l'opération bancaire si le champ était vide ;
 - une dépense autonome reçoit `Expense::payment_date` à la date de l'opération bancaire si le champ était vide ;
-- une note de frais rapprochée passe en `status = paid`, reçoit `reimbursed_at` à la date bancaire et complète `submitted_at` si nécessaire.
+- une note de frais rapprochée passe en `status = paid`, reçoit `reimbursed_at` à la date bancaire et complète `submitted_at` si nécessaire ;
+- une catégorie rapprochée n'écrit que la ligne `BankReconciliation`.
 
 Le dérapprochement supprime les lignes de rapprochement de la ligne bancaire. Il ne remet **pas** automatiquement à zéro `paid_at`, `payment_date` ni le statut de note de frais.
 
@@ -166,6 +200,9 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 - Traiter le dérapprochement comme une suppression de lien : corriger manuellement les champs de paiement si un mauvais rapprochement avait marqué un enregistrement comme payé.
 - Décocher **Inclure dans une note de frais mensuelle** pour une charge hors note. Le bouton **Créer une dépense** part avec la case cochée.
 - Lire `tax_amount` comme un pourcentage de TVA (défaut 20) et `amount` comme le TTC.
+- Cocher **TVA non récupérable** quand la taxe ne peut pas être déduite. La note imprime alors un HT égal au TTC.
+- Pointer une ligne de relevé vers une catégorie quand ce n'est ni une facture, ni une dépense hors note, ni un remboursement de note. Les lignes au débit ne proposent que des catégories débit ; les lignes au crédit, que des catégories crédit.
+- Lire les totaux de catégories depuis les rapprochements bancaires. Renseigner **Catégorie** sur une dépense ne déplace pas ces totaux.
 
 ## Dépannage
 
@@ -177,8 +214,13 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 | Facture absente des suggestions | Elle peut déjà avoir un rapprochement bancaire, appartenir à une autre entreprise, un autre client que les factures déjà pointées, ou dépasser le reste à pointer |
 | Note de frais absente des suggestions | Les suggestions incluent seulement les notes `validated` ou `paid`, non rapprochées |
 | Les dépenses d’une note apparaissent au pointage | Elles ne doivent pas. Le débit propose les dépenses hors note (`expense_report_id` null) et le remboursement de la note (mention + mois), pas les lignes payées sur le compte personnel |
-| Nouvelle dépense sur une note déjà validée | `store` fait un `firstOrCreate` du mois et n'exige pas `draft`. Modifier ou supprimer ces lignes renvoie ensuite **403** |
+| Nouvelle dépense sur une note déjà validée | `store` fait un `firstOrCreate` du mois et n'exige pas `draft`. La ligne reste modifiable tant que la note n'est pas `paid`. Enregistrer cette modification rouvre la note en `draft` |
+| Modifier ou supprimer une note validée renvoie 403 | Ce blocage ne vaut que pour une note `paid`. Les notes `draft` et `validated` restent modifiables. Un enregistrement ou une suppression sur une note validée la rouvre en `draft` et efface `submitted_at` |
 | Décocher « inclure dans une note » laisse la ligne sur la note | L'édition reposte un `expense_report_id` caché ; un id renseigné rattache encore la ligne |
+| Le total d'une catégorie reste à zéro après avoir catégorisé une dépense | Les totaux comptent les rapprochements bancaires vers cette catégorie (`ExpenseCategoryLedger`), pas `expenses.category` |
+| Une catégorie crédit manque sur une ligne au débit, ou l'inverse | La liste ne garde que les catégories dont `is_credit` correspond à la ligne |
+| Supprimer une catégorie affiche une erreur et la ligne reste | La catégorie a déjà des rapprochements bancaires |
+| Pas de bouton supprimer sur l'écran du relevé | Supprimer l'import depuis le tableau d'historique sur `/treasury/bank` |
 | Le total **Soumises** semble un quatrième statut | Cette ligne est `status = draft` |
 
 ## Fichiers clés
@@ -186,7 +228,10 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 | Fichier | Rôle |
 |---------|------|
 | `routes/web.php` | Routes trésorerie, import bancaire, match/unmatch et redirections legacy |
-| `app/Http/Controllers/BankController.php` | CRUD banque/compte, import de relevé, filtrage, match/unmatch |
+| `app/Http/Controllers/BankController.php` | CRUD banque/compte, import de relevé, filtrage, rapprochement unitaire et groupé, dérapprochement |
+| `app/Http/Controllers/ExpenseCategoryController.php` | CRUD catégories et dossiers, totaux de liste, matrice annuelle |
+| `app/Services/ExpenseCategoryLedger.php` | Mouvements issus des rapprochements ; factures repliées dans le total crédit ; trésorerie = crédit − débit |
+| `app/Models/ExpenseCategory.php` | Nature débit/crédit, regroupement par dossier pour la liste de rapprochement |
 | `app/Services/BankStatement/CaBankStatementParser.php` | Analyse des relevés XLSX |
 | `app/Services/BankStatement/BankReconciliationService.php` | Suggestions, règles de rapprochement, effets de bord |
 | `app/Services/InvoiceService.php` | Chemin PDF facture, régénération et reconstruction des lignes planning/manuelles |
@@ -194,7 +239,7 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 | `app/Services/InvoiceDashboardService.php` | Données mensuelles factures, planifié et banque |
 | `app/Http/Controllers/TreasuryController.php` | Synthèse, dépenses, statut des notes, PDF de note |
 | `app/Models/Expense.php`, `app/Models/ExpenseReport.php` | Lignes hors note et notes mensuelles |
-| `app/Models/BankReconciliation.php` | Lien polymorphe vers factures, dépenses et notes de frais |
+| `app/Models/BankReconciliation.php` | Lien polymorphe vers factures, dépenses, notes de frais et catégories |
 | `resources/views/components/treasury-module-tabs.blade.php` | Onglets du module trésorerie |
 
 ## Voir aussi
