@@ -21,7 +21,8 @@ La barre \textbf{planifiée} utilise la couleur d'accent \emph{pending} (orange)
 
 \begin{description}[style=nextline, leftmargin=2.5cm]
   \item[Factures] Liste filtrable (la recherche porte sur la description, pas sur le commentaire), statut payé/impayé, PDF, bouton \textbf{Émettre e-facture} si SuperPDP est configuré. Le commentaire, s'il existe, s'affiche sous la description. Une facture payée ne s'édite plus. L'édition d'une facture impayée demande le montant \textbf{HT}.
-  \item[Synthèse] Onglet de la liste des factures. Histogramme et totaux TTC (\texttt{/treasury}).
+  \item[Synthèse] Onglet de la liste des factures. Histogramme et totaux TTC (\texttt{/treasury}). Le logo de la barre latérale ouvre cet onglet.
+  \item[Catégories] Onglet de la liste des factures (\texttt{/treasury/categories}). Débit et crédit, totaux TTC issus des pointages bancaires, plus les factures émises dans le crédit. Renseigner une catégorie sur une dépense ne change pas ces totaux.
   \item[Dépenses] Menu \menu{Finance}. Notes de frais mensuelles (\texttt{\#expense-reports}) et dépenses hors note (\texttt{\#standalone-expenses}).
   \item[Banque] Menu \menu{Finance}. Banques, comptes, imports de relevés \texttt{.xlsx}.
 \end{description}
@@ -31,11 +32,11 @@ La barre \textbf{planifiée} utilise la couleur d'accent \emph{pending} (orange)
 \section{Import bancaire}
 
 \begin{workflowstep}[Configurer la banque]
-  Créez une banque, puis un compte rattaché. Définissez éventuellement le \textbf{compte bancaire de facturation} de l'entreprise pour les KPIs de solde.
+  Créez une banque, puis un compte depuis la carte \textbf{+} de cette banque. Définissez éventuellement le \textbf{compte bancaire de facturation} depuis la carte du compte.
 \end{workflowstep}
 
 \begin{workflowstep}[Importer un relevé]
-  Téléversez un fichier Excel (\texttt{.xlsx}, max 10\,Mo) avec colonnes Date, libellé, débit euros, crédit euros. Vérifiez les lignes sur l'écran de détail d'import.
+  Téléversez le fichier Excel (\texttt{.xlsx}, max 10\,Mo) depuis la carte du compte (colonnes Date, libellé, débit euros, crédit euros). La suppression d'un import se fait dans l'historique, pas sur l'écran du relevé.
 \end{workflowstep}
 
 \section{Rapprochement}
@@ -44,8 +45,9 @@ Pour chaque ligne non lettrée~:
 
 \begin{enumerate}[label=\textbf{\arabic*.}]
   \item Consultez les \textbf{suggestions automatiques} (montant à 0{,}02\,€ près, fenêtre de 45 jours).
-  \item Rapprochez avec une \textbf{facture}, un \textbf{groupe de factures} (même école), une \textbf{dépense} ou une \textbf{note de frais}.
-  \item Validez~: la facture reçoit \texttt{paid\_at} à la date bancaire si vide.
+  \item Rapprochez avec une \textbf{facture}, un \textbf{groupe de factures} (même école), une \textbf{dépense}, une \textbf{note de frais} ou une \textbf{catégorie} de même sens (débit ou crédit).
+  \item Cochez une ou plusieurs lignes, puis \menu{Pointer}. Choisir une valeur dans la liste coche la ligne. Une facture peut ne couvrir qu'une partie du montant~; une catégorie enregistre le montant entier de la ligne.
+  \item Une facture pointée reçoit \texttt{paid\_at} à la date bancaire si ce champ était vide. Une catégorie ne change rien d'autre que le lien.
 \end{enumerate}
 
 \begin{avertissement}
@@ -56,18 +58,18 @@ Pour chaque ligne non lettrée~:
 
 En mode \textbf{Édition}, \menu{Créer une dépense} est sur la synthèse (\texttt{/treasury}). La case \menu{Inclure dans une note de frais mensuelle} est \textbf{cochée par défaut}~: la ligne rejoint la note du mois de la date (créée s'il n'en existe pas). Une seule note par mois. Décochez la case pour une dépense hors note~; la date de paiement n'apparaît que dans ce cas.
 
-Le montant saisi est le \textbf{TTC}. Le champ \menu{TVA \%} est un pourcentage (20 si vous le laissez vide), pas un montant d'impôt. Le HT affiché est déduit de ce pourcentage.
+Le montant saisi est le \textbf{TTC}. Le champ \menu{TVA \%} est un pourcentage (20 si vous le laissez vide), pas un montant d'impôt. Le HT affiché est déduit de ce pourcentage. Cochez \menu{TVA non récupérable} quand la taxe ne se déduit pas~: le HT est alors égal au TTC.
 
 \begin{description}[style=nextline, leftmargin=2.5cm]
   \item[Brouillon] Lignes modifiables. Sur la carte de solde, ce total est libellé \menu{Soumises}.
-  \item[Validée] Lignes figées. Vous pouvez annuler la validation pour revenir au brouillon.
-  \item[Payée] Renseignez une date de paiement. Annuler le paiement revient au statut validé.
+  \item[Validée] Les lignes se modifient ou s'annulent encore. Cet enregistrement ou cette suppression repasse la note en brouillon. Vous pouvez aussi annuler la validation.
+  \item[Payée] Renseignez une date de paiement. Les lignes ne se modifient plus. Annuler le paiement revient au statut validé.
 \end{description}
 
 Une dépense \menu{récurrente} (mensuelle ou annuelle, avec une date de fin) crée \textbf{une ligne par période}. Modifier une ligne ensuite ne recrée pas la série.
 
 \begin{avertissement}
-  Enregistrer une dépense sur un mois qui a déjà une note l'ajoute à cette note, y compris si la note n'est plus en brouillon. Les lignes d'une note validée ou payée ne se modifient plus depuis la note. Décocher «~inclure dans une note~» sur une ligne déjà rattachée ne la détache pas.
+  Enregistrer une dépense sur un mois qui a déjà une note l'ajoute à cette note, y compris si la note n'est plus en brouillon. Les lignes d'une note payée ne se modifient plus. Celles d'une note validée se modifient encore, et cela rouvre la note en brouillon. Décocher «~inclure dans une note~» sur une ligne déjà rattachée ne la détache pas.
 \end{avertissement}
 
 Le PDF de la note (\texttt{note-de-frais-AAAA-MM.pdf}) indique comme bénéficiaire le nom de l'utilisateur connecté. Le rapprochement d'un débit peut marquer la note payée~; le dérapprochement ne revient pas sur ce statut.

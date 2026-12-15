@@ -37,6 +37,8 @@
 
 Super admin sidebar: companies, electronic invoicing, connections, **Landing traffic** (`super-admin.landing-traffic.index`).
 
+The brand block (logo and name) links to Summary (`treasury.index`) for a company user, and to the companies list for a super admin. The **Invoices** item stays highlighted on the invoice list, on Summary, and on Categories.
+
 `nav.billing` redirects to `billing.prepare`. The sidebar starts expanded; compact mode applies only when `vrp-sidebar-compact` is `true` in `localStorage`. Under ~800 px the menu button opens this same list.
 
 ## Home page
@@ -59,7 +61,7 @@ The home list always passes a concrete year into `User::getSchoolsAndBudget()` (
 
 | Component | Module | Tabs |
 |-----------|--------|------|
-| `treasury-module-tabs` | Invoices | Invoices · Summary |
+| `treasury-module-tabs` | Invoices | Invoices · Summary · Categories (`treasury.categories`) |
 | `referential-module-tabs` | Referential | Programs · Groups |
 | `settings-module-tabs` | Settings | Company · profile |
 

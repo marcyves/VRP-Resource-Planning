@@ -37,6 +37,8 @@
 
 Sidebar super admin : entreprises, facturation électronique, connexions, **Trafic landing** (`super-admin.landing-traffic.index`).
 
+Le bloc de marque (logo et nom) ouvre la Synthèse (`treasury.index`) pour un utilisateur d'entreprise, et la liste des entreprises pour un super admin. L'entrée **Factures** reste surlignée sur la liste des factures, sur la Synthèse et sur les Catégories.
+
 `nav.billing` redirige vers `billing.prepare`. La sidebar est dépliée par défaut ; le mode compact n’est actif que si `vrp-sidebar-compact` vaut `true` dans `localStorage`. Sous ~800 px, le bouton menu ouvre cette même liste.
 
 ## Page d’accueil
@@ -59,7 +61,7 @@ La liste passe toujours une année concrète à `User::getSchoolsAndBudget()` (`
 
 | Composant | Module | Onglets |
 |-----------|--------|---------|
-| `treasury-module-tabs` | Factures | Factures · Synthèse |
+| `treasury-module-tabs` | Factures | Factures · Synthèse · Catégories (`treasury.categories`) |
 | `referential-module-tabs` | Référentiel | Programmes · Groupes |
 | `settings-module-tabs` | Paramètres | Entreprise · profil |
 

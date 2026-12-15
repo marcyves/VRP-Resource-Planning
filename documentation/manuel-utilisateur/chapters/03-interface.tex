@@ -6,9 +6,9 @@
 Une fois connecté, toutes les pages métier partagent la même coque~:
 
 \begin{description}[style=nextline, leftmargin=2.2cm]
-  \item[Barre latérale] Menu principal, déplié par défaut. Sections~: \menu{Quotidien} (Agenda, Facturer), \menu{Activité} (Écoles, Groupes, Programmes), \menu{Finance} (Factures, Dépenses, Banque), \menu{Plus} (Entreprise, Profil, et Connexions pour un admin). Le logo ouvre l'agenda (\texttt{/planning}), pas \texttt{/home}.
+  \item[Barre latérale] Menu principal, déplié par défaut. Sections~: \menu{Quotidien} (Agenda, Facturer), \menu{Activité} (Écoles, Groupes, Programmes), \menu{Finance} (Factures, Dépenses, Banque), \menu{Plus} (Entreprise, Profil, et Connexions pour un admin). Le logo ouvre la Synthèse (\texttt{/treasury}), pas l'agenda ni \texttt{/home}.
   \item[Bandeau supérieur] Titre de la page courante, fil d'Ariane, bascule \textbf{Édition}/\textbf{Consultation}, bascule thème.
-  \item[Zone de contenu] Tableaux et, sur les factures, les onglets Factures / Synthèse.
+  \item[Zone de contenu] Tableaux et, sur les factures, les onglets Factures / Synthèse / Catégories.
 \end{description}
 
 Le menu démarre déplié. Le chevron le réduit ; ce choix est mémorisé dans le navigateur.
@@ -24,7 +24,7 @@ Le menu démarre déplié. Le chevron le réduit ; ce choix est mémorisé dans 
     \midrule
     Quotidien   & Agenda (vues \textbf{mois} / \textbf{semaine}, bouton \menu{Importer un calendrier}) · Facturer (\texttt{/facturer}) \\
     Activité    & Écoles (\texttt{/home}) · Groupes · Programmes \\
-    Finance     & Factures (onglet Synthèse = \texttt{/treasury}) · Dépenses · Banque \\
+    Finance     & Factures (Synthèse = \texttt{/treasury}, Catégories = \texttt{/treasury/categories}) · Dépenses · Banque \\
     Plus        & Entreprise · Profil \\
     \bottomrule
   \end{tabular}
@@ -67,7 +67,7 @@ Deux écrans proches mais complémentaires~:
 \section{Raccourcis de navigation}
 
 \begin{workflowstep}[Retour accueil]
-  \menu{Écoles} dans la barre latérale → \texttt{/home}. Le logo ouvre l'agenda.
+  \menu{Écoles} dans la barre latérale → \texttt{/home}. Le logo ouvre la Synthèse.
 \end{workflowstep}
 
 \begin{workflowstep}[Ouvrir une école]
@@ -79,7 +79,7 @@ Deux écrans proches mais complémentaires~:
 \end{workflowstep}
 
 \begin{workflowstep}[Accéder aux factures]
-  \menu{Finance → Factures}. L'onglet \menu{Synthèse} ouvre \texttt{/treasury}.
+  \menu{Finance → Factures}. L'onglet \menu{Synthèse} ouvre \texttt{/treasury}. L'onglet \menu{Catégories} ouvre \texttt{/treasury/categories}.
 \end{workflowstep}
 
 \screenshot[keepaspectratio]{07-programs.png}{Module Programmes — création des offres globales à l'entreprise}
