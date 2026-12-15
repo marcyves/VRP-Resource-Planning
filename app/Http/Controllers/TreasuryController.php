@@ -116,7 +116,9 @@ class TreasuryController extends Controller
             ->orderByDesc('expense_date')
             ->get();
 
-        $expenseReportAnnualTotal = $reports->sum(fn ($report) => $report->expenses->sum('amount'));
+        $expenseReportAnnualTotal = $reports->sum(
+            fn ($report) => $report->expenses->sum(fn (Expense $expense) => $expense->amountTtc())
+        );
         $expenseReportCount = $reports->count();
 
         return view('treasury.expenses', compact(
