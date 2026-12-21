@@ -14,7 +14,7 @@
 
 **Quotidien**
 
-1. **Agenda** → `planning.index` — calendrier mois / semaine, ligne d’heures et de montant, lien vers Facturer s’il reste du non facturé. Import ICS : action **Importer un calendrier** (`calendar.index`) — [import-calendrier.md](import-calendrier.md)
+1. **Agenda** → `planning.index` — calendrier mois / semaine. La barre de période affiche heures, nombre d’écoles et budget TTC ; ce bloc mène à Facturer s’il reste du non facturé. Import ICS : action **Importer un calendrier** (`calendar.index`) — [import-calendrier.md](import-calendrier.md)
 2. **Facturer** → `billing.prepare` — clients avec séances non facturées du mois, puis section de préparation (`school.show?panel=billing`)
 
 **Activité**
@@ -52,7 +52,7 @@ La connexion par mot de passe (`AuthenticatedSessionController::store`) et le mi
 
 ### Indicateurs par école (liste)
 
-- **Facturé TTC** — somme de `invoices.amount` dont `bill_date` est dans l’année de session
+- **Facturé TTC** — somme de `invoices.amount + COALESCE(invoices.bonus_amount, 0)` dont `bill_date` est dans l’année de session (TTC des sessions plus prime hors cours ; `amountTtc()` n’est pas appelé)
 - **Non facturé TTC** — séances avec `invoice_id` vide, valorisées par `planningGain` puis × 1,2
 
 La liste passe toujours une année concrète à `User::getSchoolsAndBudget()` (`current_year` en session, sinon l’année en cours). Le facturé est une sous-requête corrélée, pas un `LEFT JOIN` plus `GROUP BY schools.id`. MySQL 8 en `ONLY_FULL_GROUP_BY` refuse `schools.name` après cette jointure externe (corrigé le 2026-11-15, `SchoolHomeBudgetTest`). Le non facturé est sommé en PHP (`getUnbilledStatsBySchool`) à partir du début et de la fin réels. Les écoles sans cours cette année-là forment une liste inactive à part (`getNoCourse`). Changer de mois dans **Facturer** écrase `current_year` : cette liste suit donc l’année du mois de facturation.
@@ -79,7 +79,7 @@ Les actions **Créer facture** / **Créer dépense** sont des boutons dans les p
 
 Précédent / suivant (`planning.previous` / `planning.next`) passe par `Tools::shiftPlanningPeriod()` : **±1 semaine** en vue semaine (mois/année suivent le lundi), **±1 mois** en vue mois. Le début de semaine est dans `planning_week_start` ; changer le sélecteur de mois le remet au premier lundi de ce mois (ou aujourd’hui si le mois affiché est le mois courant).
 
-Les totaux de la période visible (semaine ou mois) tiennent sur une ligne sous le titre, en TTC (`gain × 1,2`). S’il reste du non facturé, une ligne mène à Facturer. Les événements hors 08:00–20:00 sont clampés / masqués (`Tools::weekEventPosition()`). Les jours du mois adjacent ont le style `--outside`.
+Les totaux de la période visible sont dans `.planning-toolbar__stats` sur la barre de période, à gauche de la bascule mois/semaine (`PlanningBillingSummary::fromPlanning` sur les mêmes lignes planning que la grille). Les heures somment `courses.session_length` de ces lignes, pas `sessionDurationHours()`. Le nombre d’écoles compte chaque école qui a une séance dans la période, y compris celles déjà entièrement facturées. Le budget est la somme des `amount_ttc` par école (`round(HT × 1,2, 2)`). S’il reste au moins une école avec des séances non facturées, le bloc de stats est un lien vers `billing.prepare` ; sinon c’est du texte. Les événements hors 08:00–20:00 sont clampés / masqués (`Tools::weekEventPosition()`). Les jours du mois adjacent ont le style `--outside`.
 
 Aujourd’hui utilise `calToday` sur la cellule du mois et `week-agenda__day-head--today` / `week-agenda__column--today` sur la semaine. Le fond est `--cal-today-bg` (`#fde8e8`, sombre `#4a2c32`) ; la date utilise `--cal-today-date`. Le week-end utilise `calDay--weekend` et `week-agenda__*--weekend`, fond `--cal-weekend-bg` (`#eceff3`, sombre `#243044`). Les tokens sont dans `global.css` et `theme.css`.
 

@@ -108,7 +108,7 @@ Centralisé dans `App\Http\Utility\Tools` :
 
 Utilisé par la préparation facturation **et** les stats « non facturé » de la liste écoles.
 
-Le bandeau **gain mensuel** / **taux horaire** sous les totaux école réutilise le même `monthlyGain` HT, sans libellé TVA — à ne pas confondre avec les cartes KPI TTC de l’agenda.
+Le bandeau **gain mensuel** / **taux horaire** sous les totaux école réutilise le même `monthlyGain` HT, sans libellé TVA — à ne pas confondre avec le budget TTC de la barre de période de l’agenda.
 
 ## Lien avec la Trésorerie
 
@@ -139,7 +139,7 @@ Hors facturation école, le formulaire de création affiche un select **Périmè
 
 La TVA des factures est fixe : `Tools::VAT_MULTIPLIER` vaut **1,2** (`Tools::vatRateLabel()` → `20%`). Ce n’est pas le pourcentage `tax_amount` des dépenses.
 
-`invoices.amount` est stocké en **TTC** à la création et à l’édition : `Tools::amountTtcFromHt($ht)` = `round(HT × 1,2, 2)`.
+`invoices.amount` est le **TTC des sessions / du forfait** à la création et à l’édition : `Tools::amountTtcFromHt($ht)` = `round(HT × 1,2, 2)`. Une prime hors cours optionnelle est stockée à part dans `invoices.bonus_amount` (TTC aussi). Les totaux utilisés par le pied du PDF, la liste des factures, le rapprochement bancaire et les KPI de Synthèse sont `Invoice::amountHt()` / `amountTtc()`, qui ajoutent cette prime.
 
 `InvoiceController::store` choisit d’abord le HT, puis convertit. Il appelle toujours `Tools::getInvoiceDetails` pour l’école, le mois, l’année et le cours postés (cours vide = mois entier), même si l’écran de création affichait un aperçu vide.
 
@@ -152,15 +152,47 @@ La TVA des factures est fixe : `Tools::VAT_MULTIPLIER` vaut **1,2** (`Tools::vat
 
 Un HT à **0**, un formulaire vide ou un résultat négatif est refusé (erreur `amount_ht`, `invoice_amount_must_be_positive`). Aucune facture n’est créée. `invoiceHtFromForm(0, 120)` vaut quand même 100 : un HT non positif laisse passer un TTC positif.
 
-Le pied (`InvoiceGenerator::drawInvoiceDetailsTable`) ne somme pas les lignes. **Total HT** = `Invoice::amountHt()`, **Total TVA 20%** = `amountTtc() − amountHt()`, **Total TTC** = `amountTtc()`. `amountStoredAsHt()` n’est vrai que si le montant stocké égale le HT planning lié à 0,02 près. Une facture à la demande actuelle (pas de total planning correspondant) est donc relue en TTC.
+Le pied (`InvoiceGenerator::drawInvoiceDetailsTable`) ne somme pas les lignes. **Total HT** = `Invoice::amountHt()`, **Total TVA 20%** = `amountTtc() − amountHt()`, **Total TTC** = `amountTtc()`. Ces deux méthodes ajoutent la prime hors cours quand `bonus_amount` est positif. `amountStoredAsHt()` compare seulement `invoices.amount` (prime exclue) au HT planning lié à 0,02 près. Une facture à la demande actuelle (pas de total planning correspondant) est donc relue en TTC.
 
-Formulaire de création (`resources/views/invoice/create.blade.php`) : champs texte `amount_ht` et `amount_ttc`. Alpine convertit en direct (`× 1,2` / `÷ 1,2`, deux décimales). Indication : `invoice_amount_vat_hint`. `mergeInvoiceDecimalFields` retire les espaces et les espaces insécables, et change les virgules en points avant validation. Quand le GET a chargé des lignes de planning (`cmd=detailed` et des sessions existent), les deux champs sont **en lecture seule** et préremplis avec ce HT. Le total d’aperçu est HT × 1,2.
+Formulaire de création (`resources/views/invoice/create.blade.php`) : champs texte `amount_ht` et `amount_ttc`. Alpine convertit en direct (`× 1,2` / `÷ 1,2`, deux décimales). Indication : `invoice_amount_vat_hint`. `mergeInvoiceDecimalFields` retire les espaces et les espaces insécables, et change les virgules en points avant validation. Quand le GET a chargé des lignes de planning (`cmd=detailed` et des sessions existent), les deux champs sont **en lecture seule** et préremplis avec ce HT. Le total d’aperçu est HT × 1,2, plus le TTC de la prime si un montant de prime est saisi.
 
-**Facturer** / **Facturer tout le mois** depuis l’école passent `cmd=detailed` : l’aperçu correspond à ce que `store` tarifiera. **Créer une facture** depuis les factures (`invoice.create?school_id=`) ne passe pas `cmd`. L’aperçu peut être vide et les champs saisissables alors que des sessions existent pour le mois posté. `store` ignore alors les montants saisis et tarifie le planning. Changer le mois, l’année ou le périmètre change la fenêtre de recherche avec les valeurs postées ; le select de périmètre ne recharge toujours pas l’aperçu.
+**Facturer** / **Facturer tout le mois** depuis l’école passent `cmd=detailed` : l’aperçu correspond à ce que `store` tarifiera. **Créer une facture** depuis les factures (`invoice.create?school_id=`) ne passe pas `cmd`. L’aperçu peut être vide et les champs saisissables alors que des sessions existent pour le mois posté. `store` ignore alors les montants saisis et tarifie le planning. Changer le mois, l’année ou le périmètre change la fenêtre de recherche avec les valeurs postées ; le select de périmètre ne recharge toujours pas l’aperçu. Ce même aperçu vide masque aussi les champs de prime (voir [Prime hors cours](#prime-hors-cours)).
 
-Édition (`invoice/edit`) : un champ nommé `amount`, libellé **Montant HT**, valeur `amountHt()`. La mise à jour traite ce champ comme du HT (à la création, l’ancien champ `amount` est du TTC). Elle stocke le TTC et régénère le PDF avec `resolveLines` : planning lié, puis `getInvoiceDetails`, puis une ligne à la demande à partir de la description et du nouveau HT. Modifier le HT d’une facture d’agenda change le pied et laisse les prix unitaires des lignes sur les tarifs du planning. Une facture payée (`paid_at` renseigné) n’est pas éditable.
+Édition (`invoice/edit`) : un champ nommé `amount`, libellé **Montant HT**, valeur `sessionAmountHt()` (sessions seulement, prime exclue). La mise à jour traite ce champ comme du HT (à la création, l’ancien champ `amount` est du TTC). Elle stocke le TTC dans `invoices.amount` et régénère le PDF avec `resolveLines` : planning lié, puis `getInvoiceDetails`, puis une ligne à la demande à partir de la description et du nouveau HT. Modifier le HT d’une facture d’agenda change le pied et laisse les prix unitaires des lignes sur les tarifs du planning. Modifier et supprimer n’est possible que pour la dernière facture impayée de la série de l’entreprise — voir [Verrou de série](#verrou-de-série).
 
-Tests : `tests/Feature/OnDemandInvoiceAmountTest.php`, `tests/Unit/InvoiceAmountConversionTest.php`.
+Tests : `tests/Feature/OnDemandInvoiceAmountTest.php`, `tests/Unit/InvoiceAmountConversionTest.php`, `tests/Feature/InvoiceBonusLineTest.php`, `tests/Feature/InvoiceSeriesLockTest.php`.
+
+### Prime hors cours
+
+Ligne tarifée optionnelle sur la **même** facture que les sessions. Libellé UI : **Prime hors cours** (`invoice_bonus`). Désignation par défaut : **Prime**.
+
+| Règle | Détail |
+|-------|--------|
+| Quand le formulaire l’affiche | Création : le GET a chargé des lignes de planning (`count($items) > 0`, donc `cmd=detailed` et des sessions existent). Édition : `Invoice::hasLinkedSessions()` (`planning.invoice_id` = préfixe + id). |
+| Factures à la demande | Le formulaire de création masque les champs. `store` ignore les champs de prime postés quand `getInvoiceDetails` ne renvoie aucune ligne. |
+| Stockage | `bonus_label` (max 255) et `bonus_amount` (TTC). Un montant vide ou 0 stocke les deux à `null`. Un libellé vide devient **Prime**. |
+| Montant | Même paire HT/TTC que les sessions. `Tools::invoiceOptionalHtFromForm` : un HT positif l’emporte ; sinon un TTC positif est converti. Un négatif est refusé (`bonus_amount_ht`, `invoice_bonus_must_not_be_negative`). |
+| PDF | Ligne supplémentaire de type `T` après les sessions : `[libellé, "20%", HT, 1, 1, "T"]`. Quantité **1,00**. Le commentaire reste sous le premier titre de cours, pas sous la prime. |
+| Liste | Sous la description : libellé · TTC de la prime. Les colonnes HT et TTC sont les totaux généraux. |
+| Liste d’accueil | `User::getSchoolsAndBudget` somme `invoices.amount + COALESCE(bonus_amount, 0)`. Elle n’appelle **pas** `amountTtc()` : un ancien `amount` HT est donc ajouté tel quel, puis le TTC de la prime. |
+
+La création depuis les factures sans `cmd=detailed` masque les champs de prime même si des sessions existent. `store` tarifie quand même le planning et **enregistre** une prime si ces champs sont postés. Rouvrir la création depuis la facturation école (`cmd=detailed`) pour voir les champs.
+
+À l’édition, vider le montant de prime stocke `null`. Si la facture n’a plus de sessions liées, les champs sont masqués et `update` efface `bonus_label` / `bonus_amount`.
+
+### Verrou de série
+
+`Invoice::canAlterDocument()` n’est vrai que si `paid_at` est vide **et** que l’id égale `Invoice::latestIdForCompany` (plus grand `invoices.id` de ce `company_id`, même ordre que `InvoiceService::calculateNextInvoiceId`). Le verrou est par entreprise, pas par école.
+
+| Situation | Modifier / supprimer | Flash / infobulle |
+|-----------|----------------------|-------------------|
+| Dernière facture, impayée | Autorisé | — |
+| Dernière facture, payée | Refusé | `invoice_paid_locked` |
+| Facture plus ancienne, payée ou non | Refusé | `invoice_series_locked` (« Seule la dernière facture de la série… ») |
+
+`edit`, `update` et `destroy` redirigent vers la liste avec ce flash d’erreur. La liste grise les icônes modifier et supprimer et garde l’infobulle. Le bascule payé et l’émission e-facture ne font pas partie de ce verrou. Supprimer la dernière facture libère ce numéro : la création suivante le réutilise, et la facture précédente devient la dernière.
+
+Un lecteur reste en **403**. La facture d’une autre entreprise reste en **403**.
 
 ### Commentaire de facture
 
@@ -168,7 +200,7 @@ Tests : `tests/Feature/OnDemandInvoiceAmountTest.php`, `tests/Unit/InvoiceAmount
 
 | Surface | Comportement |
 |---------|--------------|
-| Création et édition | Textarea. Aide : affiché sur l’écran de la facture et sur le PDF. L’édition ne change pas `course_id`. Une facture payée (`paid_at` renseigné) n’est pas éditable. La mise à jour régénère le PDF. |
+| Création et édition | Textarea. Aide : affiché sur l’écran de la facture et sur le PDF. L’édition ne change pas `course_id`. Seule la dernière facture impayée de la série de l’entreprise est éditable. La mise à jour régénère le PDF. |
 | Liste Trésorerie | Sous la description (`.invoice-table__comment`, `white-space: pre-wrap`). |
 | PDF | Une fois, dans la colonne **Désignation**, juste sous la première ligne de type `T` (titre de cours). `InvoiceGenerator::drawDesignationComment` : Helvetica Bold **12 pt** (`setTitleFont`), `MultiCell` largeur **108**. Une facture multi-cours ne le répète pas sous les titres suivants. Sans ligne `T`, il est dessiné une fois après la dernière ligne. Il n’est pas sous les conditions de règlement. |
 | CII | `IncludedNote` supplémentaire, code sujet **`AAI`**, après les mentions `PMT`, `PMD`, `AAB`. Un commentaire réduit à des espaces est omis. Ce n’est pas une ligne tarifée. |
@@ -190,9 +222,10 @@ Si le PDF disparaît ensuite, l’ouverture de la facture le régénère avec `I
 | `app/Http/Controllers/BillingNavController.php` | Liste Facturer du mois |
 | `app/Support/PlanningBillingSummary.php` | HT / TTC par école pour cette liste |
 | `app/Http/Controllers/BillingController.php` | Navigation période, setBill, jump unbilled |
-| `app/Http/Controllers/InvoiceController.php` | Montants HT/TTC, périmètre, commentaire, téléchargement, verrou payé |
-| `app/Http/Utility/Tools.php` | TVA 1,2, `invoiceHtFromForm`, `getInvoiceDetails` |
-| `app/Services/InvoiceService.php` | PDF, régénération, rattachement planning selon le cours |
+| `app/Http/Controllers/InvoiceController.php` | Montants HT/TTC, périmètre, prime, commentaire, téléchargement, verrou de série |
+| `app/Models/Invoice.php` | `amountHt()` / `amountTtc()` avec la prime ; `canAlterDocument()` |
+| `app/Http/Utility/Tools.php` | TVA 1,2, `invoiceHtFromForm`, `invoiceOptionalHtFromForm`, `getInvoiceDetails` |
+| `app/Services/InvoiceService.php` | PDF, régénération, ligne de prime, rattachement planning selon le cours |
 | `app/Classes/InvoiceGenerator.php` | Commentaire dans la colonne Désignation |
 | `app/Http/Controllers/SchoolController.php` | Chargement données billing sur `show` |
 | `app/Models/School.php` | `getBillingPlanning()`, recherche non facturé |

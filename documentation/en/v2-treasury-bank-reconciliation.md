@@ -38,7 +38,7 @@ Outflows are company-scoped (`expenses.company_id`, `expense_reports.company_id`
 | Report line | `expenses.expense_report_id` set | `/treasury` `#expense-reports` |
 | Standalone expense | `expense_report_id` null | `#standalone-expenses` |
 
-The summary year is session `current_year`. The value `all` still uses the current calendar year for the closing card, the report list, and standalone expenses. `/treasury/expenses` shows the annual TTC total of expense reports (standalone lines excluded). The category catalog is a tab of **Invoices**, not of Expenses — see [Expense categories](#expense-categories).
+The summary year is session `current_year`. The value `all` still uses the current calendar year for the closing card, the report list, and standalone expenses. `/treasury/expenses` shows the annual TTC total of expense reports (standalone lines excluded) in the year header next to the year filter. The category catalog is a tab of **Invoices**, not of Expenses — see [Expense categories](#expense-categories).
 
 ### Create and edit
 
@@ -81,7 +81,7 @@ Validate on a paid report is **403**. Pay when status is neither `validated` nor
 `#treasury-balance` is not `BankBalanceService`:
 
 - opening amount from `companies.billing_bank_account_id` when that account exists (**active is not checked**), otherwise the year’s `TreasuryBalance` (created at 0 on 1 January if missing);
-- plus the sum of stored `invoices.amount` for invoices with `paid_at` set and `bill_date` in that year (current create/edit stores TTC; this card does **not** call `amountTtc()`, so a legacy HT row is summed as stored);
+- plus `Invoice::amountTtc()` for invoices with `paid_at` set and `bill_date` in that year (sessions TTC plus any off-course bonus; a legacy HT `amount` is normalized first);
 - minus draft, validated, and paid report totals (every status);
 - minus every standalone `amount` for the year, whether or not `payment_date` is set.
 
@@ -116,7 +116,9 @@ A positive treasury total is styled positive; a negative one is styled negative.
 
 ## Invoice amounts and PDF files
 
-Invoices store their primary `amount` as **TTC** on current create and edit. The create form prices the PDF line in **HT**; rules, the on-demand line, and the `cmd=detailed` pitfall are in [Invoice amounts](v2-billing-per-school.md#invoice-amounts). `Invoice::amountHt()` and `Invoice::amountTtc()` normalize editing and bank matching, including older planning invoices whose stored amount may equal the HT planning total. The PDF footer uses those two methods (Total HT, TVA 20%, Total TTC) and does not sum the designation lines.
+Invoices store session / on-demand `amount` as **TTC** on current create and edit. An optional off-course bonus lives in `bonus_amount` (TTC). The create form prices the PDF line in **HT**; rules, the bonus line, the series lock, and the `cmd=detailed` pitfall are in [Invoice amounts](v2-billing-per-school.md#invoice-amounts). `Invoice::amountHt()` and `Invoice::amountTtc()` add that bonus and normalize bank matching, including older planning invoices whose stored amount may equal the HT planning total. The PDF footer uses those two methods (Total HT, TVA 20%, Total TTC) and does not sum the designation lines. Bank matching compares the credit to `amountTtc()`, so a bonus raises the amount that must fit the remainder.
+
+The invoice list shows grand HT / TTC. Edit and delete stay available only for the unpaid last invoice of the company (`latestIdForCompany`). Older rows keep greyed icons.
 
 The invoice PDF action (`GET /invoice/{invoice}`) is resilient to missing files: `InvoiceController@show` calls `InvoiceService::ensurePdfOnDisk()` before returning `Storage::download()`. If the expected file (`invoices/{company bill prefix}{invoice id}.pdf`) is absent, the service rebuilds it from the database:
 
@@ -152,7 +154,7 @@ The parser stores a `BankStatementImport` and one `BankStatementLine` per operat
 
 | Bank line | Match target | Rules |
 |-----------|--------------|-------|
-| Credit | One invoice | Invoice must belong to the same company, not already have a bank reconciliation, and match the bank credit using `Invoice::amountTtc()` |
+| Credit | One invoice | Invoice must belong to the same company, not already have a bank reconciliation, and match the bank credit using `Invoice::amountTtc()` (sessions plus off-course bonus) |
 | Credit | Invoice group | At least two invoices, same school, total TTC within EUR 0.02 of the bank line |
 | Debit | Standalone expense | Expense must belong to the same company, have `expense_report_id` null, and not already have a bank reconciliation. Lines on a note de frais are omitted: they were paid on the personal account |
 | Debit | Expense report | Suggested reports belong to the same company, are not already reconciled, and have status `validated` or `paid`. The match target is the **reimbursement** of the note. The UI shows only the report mention and its month, never the individual expenses |
@@ -179,14 +181,20 @@ Unmatching deletes the reconciliation rows for the statement line. It does **not
 
 ## Treasury balances and KPIs
 
-`InvoiceDashboardService` builds monthly invoice KPIs for the summary screen:
+`InvoiceDashboardService` builds monthly invoice KPIs for the summary screen (`/treasury`). Session `current_year` = `all` uses the current calendar year.
 
-- issued invoices by `bill_date`, summed as TTC with derived HT (`amount / 1.2`);
-- paid invoices by `paid_at`, summed as TTC with derived HT;
-- planned unbilled work from school billing planning, calculated HT and projected as TTC for charting;
-- latest bank balance from `BankBalanceService`.
+KPI cards on the first row: issued, collected, **invoices to collect**, planned. Amounts use `Invoice::amountTtc()` and `amountHt()` (bonus included).
 
-The closing card formula (draft reports labeled **Submitted**, billing account used even when inactive, stored invoice `amount`) is under [Expenses and expense reports](#closing-card).
+| KPI | Rule |
+|-----|------|
+| Issued | `bill_date` in the year |
+| Collected | `paid_at` in the year (an invoice issued last year and paid this year counts here, not in issued) |
+| To collect | Issued **this year** and `paid_at` still empty. Hint: “Issued this year, not yet paid”. This is **not** issued minus collected: last year’s unpaid invoices are omitted, and last year’s invoices paid this year inflate collected without reducing issued |
+| Planned | Unbilled planning HT, projected TTC (`× 1.2`) for the chart |
+
+The monthly table lists issued, collected, hours, real hourly rate, planned, and bank balance. It does not repeat the “to collect” column.
+
+The closing card formula (draft reports labeled **Submitted**, billing account used even when inactive, paid invoices via `amountTtc()`) is under [Expenses and expense reports](#closing-card).
 
 `BankBalanceService` uses the active billing bank account when one is configured. Otherwise it falls back to the yearly `TreasuryBalance` opening amount and deduplicated company statement lines.
 
@@ -211,7 +219,9 @@ Statement-line deduplication uses account, operation date, label, debit, and cre
 | Import rejected | File is `.xlsx`, has recognizable Date / label / debit / credit columns, and contains operation rows |
 | Bank import not visible | The import and selected bank account belong to the authenticated user's company |
 | Line remains unreconciled | Sum of matched amounts differs from the absolute bank amount by more than EUR 0.02. An **amount still to match** means a partial match: continue with the missing invoices. |
-| Invoice absent from suggestions | It may already have a bank reconciliation, belong to another company, belong to a different client than invoices already matched, or exceed the amount still to match |
+| Invoice absent from suggestions | It may already have a bank reconciliation, belong to another company, belong to a different client than invoices already matched, or exceed the amount still to match. Matching uses `amountTtc()`, which includes an off-course bonus |
+| Edit or delete greyed on an unpaid invoice | Only the latest id in the company series can be altered. Older unpaid invoices show `invoice_series_locked` |
+| “To collect” differs from issued minus collected | The card is unpaid invoices **issued this year**. Collected includes payments of earlier years |
 | Expense report absent from suggestions | Suggestions only include reports that are `validated` or `paid` and not already reconciled |
 | Individual expenses of a note appear as match candidates | They should not. Debit matching lists standalone expenses (`expense_report_id` null) and the report reimbursement (mention + month), not the lines paid on the personal account |
 | New expense landed on a validated note | `store` uses `firstOrCreate` for that month and does not require `draft`. The line can still be edited until the note is `paid`. Saving that edit reopens the note to `draft` |
@@ -236,7 +246,8 @@ Statement-line deduplication uses account, operation date, label, debit, and cre
 | `app/Services/BankStatement/BankReconciliationService.php` | Candidate lookup, matching rules, side effects |
 | `app/Services/InvoiceService.php` | Invoice PDF path resolution, regeneration, and planning/manual line reconstruction |
 | `app/Services/BankBalanceService.php` | Balance resolution and statement-line deduplication |
-| `app/Services/InvoiceDashboardService.php` | Monthly invoice, planned work, and bank KPI data |
+| `app/Services/InvoiceDashboardService.php` | Monthly invoice, outstanding, planned work, and bank KPI data |
+| `app/Models/Invoice.php` | Grand totals with bonus; last-id series lock |
 | `app/Http/Controllers/TreasuryController.php` | Summary, expenses, report status, report PDF |
 | `app/Models/Expense.php`, `app/Models/ExpenseReport.php` | Standalone lines and monthly notes |
 | `app/Models/BankReconciliation.php` | Polymorphic link to invoices, expenses, expense reports, and categories |

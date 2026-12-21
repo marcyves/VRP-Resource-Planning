@@ -14,7 +14,7 @@
 
 **Today**
 
-1. **Agenda** → `planning.index` — month / week calendar, one hours-and-amount line, and a link to Invoice when work is still unbilled. ICS import is the secondary action **Import a calendar** (`calendar.index`) — [calendar-import.md](calendar-import.md)
+1. **Agenda** → `planning.index` — month / week calendar. The period toolbar shows hours, school count, and TTC budget; that block links to Invoice when work is still unbilled. ICS import is the secondary action **Import a calendar** (`calendar.index`) — [calendar-import.md](calendar-import.md)
 2. **Invoice** → `billing.prepare` — clients with unbilled sessions this month, then the preparation section (`school.show?panel=billing`)
 
 **Activity**
@@ -52,7 +52,7 @@ Password sign-in (`AuthenticatedSessionController::store`) and the guest middlew
 
 ### Per-school indicators (list)
 
-- **Invoiced incl. VAT** — sum of `invoices.amount` whose `bill_date` falls in the session year
+- **Invoiced incl. VAT** — sum of `invoices.amount + COALESCE(invoices.bonus_amount, 0)` whose `bill_date` falls in the session year (session TTC plus off-course bonus; `amountTtc()` is not called)
 - **Unbilled incl. VAT** — sessions with an empty `invoice_id`, valued with `planningGain` then × 1.2
 
 The home list always passes a concrete year into `User::getSchoolsAndBudget()` (session `current_year`, or the current year). Invoiced amount is a correlated subquery, not a `LEFT JOIN` plus `GROUP BY schools.id`. MySQL 8 with `ONLY_FULL_GROUP_BY` rejects `schools.name` after that outer join (fixed 2026-11-15, `SchoolHomeBudgetTest`). Unbilled figures are summed in PHP (`getUnbilledStatsBySchool`) from actual begin/end. Schools with no course that year are a separate inactive list (`getNoCourse`). Paging **Invoice** overwrites `current_year`, so this list follows the billing month’s year.
@@ -79,7 +79,7 @@ The home list always passes a concrete year into `User::getSchoolsAndBudget()` (
 
 Prev / next (`planning.previous` / `planning.next`) call `Tools::shiftPlanningPeriod()`: **±1 week** in week view (month/year follow the Monday), **±1 month** in month view. Week start is stored in `planning_week_start`; changing the month selector resets it to the first Monday of that month (or today if the displayed month is current).
 
-Visible-period totals (week or month) sit on one line under the title, in TTC (`gain × 1.2`). When work is still unbilled, one line links to Invoice. Events outside 08:00–20:00 are clamped / hidden (`Tools::weekEventPosition()`). Days that belong to the adjacent month get `--outside` styling.
+Visible-period totals sit in `.planning-toolbar__stats` on the period toolbar, left of the month/week toggle (`PlanningBillingSummary::fromPlanning` on the same planning rows as the grid). Hours are the sum of `courses.session_length` on those rows, not `sessionDurationHours()`. School count is every school with a session in the period, including fully invoiced schools. Budget is the sum of per-school `amount_ttc` (`round(HT × 1.2, 2)`). When at least one school still has unbilled sessions, the stats block is a link to `billing.prepare`; otherwise it is plain text. Events outside 08:00–20:00 are clamped / hidden (`Tools::weekEventPosition()`). Days that belong to the adjacent month get `--outside` styling.
 
 Today uses `calToday` on the month cell and `week-agenda__day-head--today` / `week-agenda__column--today` on the week grid. Background is `--cal-today-bg` (`#fde8e8`, dark `#4a2c32`); the date uses `--cal-today-date`. Weekend uses `calDay--weekend` and `week-agenda__*--weekend`, background `--cal-weekend-bg` (`#eceff3`, dark `#243044`). Tokens are in `global.css` and `theme.css`.
 
