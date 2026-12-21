@@ -108,7 +108,7 @@ Centralized in `App\Http\Utility\Tools`:
 
 Used by billing preparation **and** school list « unbilled » stats.
 
-The footer **monthly gain** / **hour rate** strip under the school totals uses the same HT `monthlyGain` without a VAT label — do not confuse it with the TTC KPI cards on the agenda.
+The footer **monthly gain** / **hour rate** strip under the school totals uses the same HT `monthlyGain` without a VAT label — do not confuse it with the TTC budget on the agenda period toolbar.
 
 ## Link with Treasury
 
@@ -139,7 +139,7 @@ Outside school billing, create shows a **Scope** select (`invoice_scope`): empty
 
 VAT on invoices is fixed: `Tools::VAT_MULTIPLIER` is **1.2** (`Tools::vatRateLabel()` → `20%`). This is not the expense `tax_amount` percent.
 
-`invoices.amount` is stored as **TTC** on create and on edit: `Tools::amountTtcFromHt($ht)` = `round(HT × 1.2, 2)`.
+`invoices.amount` is the **session / on-demand TTC** on create and on edit: `Tools::amountTtcFromHt($ht)` = `round(HT × 1.2, 2)`. An optional off-course bonus is stored separately in `invoices.bonus_amount` (also TTC). Grand totals used by the PDF footer, the invoice list, bank matching, and the Summary KPIs are `Invoice::amountHt()` / `amountTtc()`, which add that bonus.
 
 `InvoiceController::store` picks the HT first, then converts. It always calls `Tools::getInvoiceDetails` for the posted school, month, year, and course (blank course = whole month), even when the create screen showed an empty preview.
 
@@ -152,15 +152,47 @@ VAT on invoices is fixed: `Tools::VAT_MULTIPLIER` is **1.2** (`Tools::vatRateLab
 
 An HT of **0**, an empty form, or a negative result is rejected (`amount_ht` error `invoice_amount_must_be_positive`). No invoice row is created. `invoiceHtFromForm(0, 120)` still yields 100, because a non-positive HT falls through to a positive TTC.
 
-The footer (`InvoiceGenerator::drawInvoiceDetailsTable`) does not sum the lines. **Total HT** is `Invoice::amountHt()`, **Total TVA 20%** is `amountTtc() − amountHt()`, **Total TTC** is `amountTtc()`. `amountStoredAsHt()` is true only when the stored figure matches the linked planning HT within 0.02, so a current on-demand row (no matching planning total) is read back as TTC.
+The footer (`InvoiceGenerator::drawInvoiceDetailsTable`) does not sum the lines. **Total HT** is `Invoice::amountHt()`, **Total TVA 20%** is `amountTtc() − amountHt()`, **Total TTC** is `amountTtc()`. Those two methods add the off-course bonus when `bonus_amount` is positive. `amountStoredAsHt()` compares `invoices.amount` only (bonus excluded) with the linked planning HT within 0.02, so a current on-demand row (no matching planning total) is read back as TTC.
 
-Create form (`resources/views/invoice/create.blade.php`): text fields `amount_ht` and `amount_ttc`. Alpine converts live (`× 1.2` / `÷ 1.2`, two decimals). Hint: `invoice_amount_vat_hint`. `mergeInvoiceDecimalFields` strips spaces and NBSP and turns commas into dots before validation. When the GET loaded planning lines (`cmd=detailed` and sessions exist), both fields are **readonly** and prefilled from that HT. The preview total is HT × 1.2.
+Create form (`resources/views/invoice/create.blade.php`): text fields `amount_ht` and `amount_ttc`. Alpine converts live (`× 1.2` / `÷ 1.2`, two decimals). Hint: `invoice_amount_vat_hint`. `mergeInvoiceDecimalFields` strips spaces and NBSP and turns commas into dots before validation. When the GET loaded planning lines (`cmd=detailed` and sessions exist), both fields are **readonly** and prefilled from that HT. The preview total is HT × 1.2, plus the bonus TTC when a bonus amount is typed.
 
-School billing **Invoice** / **Invoice entire month** pass `cmd=detailed`, so the preview matches what `store` will price. Treasury **Create invoice** (`invoice.create?school_id=`) does not pass `cmd`. The preview can be empty and the fields editable while sessions exist for the posted month. `store` then ignores the typed amounts and prices the planning. Change month, year, or scope and the lookup window changes with the posted values; the scope select still does not reload the preview.
+School billing **Invoice** / **Invoice entire month** pass `cmd=detailed`, so the preview matches what `store` will price. Treasury **Create invoice** (`invoice.create?school_id=`) does not pass `cmd`. The preview can be empty and the fields editable while sessions exist for the posted month. `store` then ignores the typed amounts and prices the planning. Change month, year, or scope and the lookup window changes with the posted values; the scope select still does not reload the preview. The same empty preview also hides the bonus fields (see [Off-course bonus](#off-course-bonus)).
 
-Edit (`invoice/edit`): one field named `amount`, label **Amount excl. tax**, value `amountHt()`. Update treats that field as HT (the legacy create field `amount` is TTC). It stores TTC and regenerates the PDF with `resolveLines`: linked planning, then `getInvoiceDetails`, then one on-demand line from the description and the new HT. Editing the HT of an agenda invoice changes the footer and leaves the line unit prices on the planning rates. A paid invoice (`paid_at` set) cannot be edited.
+Edit (`invoice/edit`): one field named `amount`, label **Amount excl. tax**, value `sessionAmountHt()` (sessions only, bonus excluded). Update treats that field as HT (the legacy create field `amount` is TTC). It stores TTC in `invoices.amount` and regenerates the PDF with `resolveLines`: linked planning, then `getInvoiceDetails`, then one on-demand line from the description and the new HT. Editing the HT of an agenda invoice changes the footer and leaves the line unit prices on the planning rates. Edit and delete are allowed only for the unpaid last invoice in the company series — see [Edit and delete lock](#edit-and-delete-lock).
 
-Tests: `tests/Feature/OnDemandInvoiceAmountTest.php`, `tests/Unit/InvoiceAmountConversionTest.php`.
+Tests: `tests/Feature/OnDemandInvoiceAmountTest.php`, `tests/Unit/InvoiceAmountConversionTest.php`, `tests/Feature/InvoiceBonusLineTest.php`, `tests/Feature/InvoiceSeriesLockTest.php`.
+
+### Off-course bonus
+
+Optional priced line on the **same** invoice as the sessions. UI label: **Off-course bonus** (`invoice_bonus`). Default designation: **Bonus**.
+
+| Rule | Detail |
+|------|--------|
+| When the form shows it | Create: GET loaded planning lines (`count($items) > 0`, so `cmd=detailed` and sessions exist). Edit: `Invoice::hasLinkedSessions()` (`planning.invoice_id` equals prefix + id). |
+| On-demand invoices | Create form hides the fields. `store` ignores posted bonus fields when `getInvoiceDetails` returns no rows. |
+| Storage | `bonus_label` (max 255) and `bonus_amount` (TTC). Empty or 0 amount stores both as `null`. A blank label becomes the default **Bonus**. |
+| Amount | Same HT/TTC pair as the session fields. `Tools::invoiceOptionalHtFromForm`: a positive HT wins; otherwise a positive TTC is converted. Negative is rejected (`bonus_amount_ht`, `invoice_bonus_must_not_be_negative`). |
+| PDF | Extra type `T` line after the sessions: `[label, "20%", HT, 1, 1, "T"]`. Quantity **1.00**. Comment still sits under the first course title, not under the bonus. |
+| List | Under the description: label · bonus TTC. HT and TTC columns are the grand totals. |
+| Home list | `User::getSchoolsAndBudget` sums `invoices.amount + COALESCE(bonus_amount, 0)`. It does **not** call `amountTtc()`, so a legacy HT `amount` is added as stored, then the bonus TTC. |
+
+Treasury create without `cmd=detailed` hides the bonus fields even when sessions exist. `store` still prices the planning and **will** persist a bonus if those fields are posted. Re-open create from school billing (`cmd=detailed`) to see the fields.
+
+On edit, clearing the bonus amount stores `null`. If the invoice no longer has linked sessions, the fields are hidden and `update` clears `bonus_label` / `bonus_amount`.
+
+### Edit and delete lock
+
+`Invoice::canAlterDocument()` is true only when `paid_at` is null **and** the invoice id equals `Invoice::latestIdForCompany` (highest `invoices.id` for that `company_id`, same order as `InvoiceService::calculateNextInvoiceId`). The lock is per company, not per school.
+
+| Situation | Edit / delete | Flash / tooltip |
+|-----------|---------------|-----------------|
+| Last invoice, unpaid | Allowed | — |
+| Last invoice, paid | Refused | `invoice_paid_locked` |
+| Older invoice, paid or unpaid | Refused | `invoice_series_locked` (“Only the latest invoice in the numbering series…”) |
+
+`edit`, `update`, and `destroy` redirect to the invoice list with that danger flash. The list greys the edit and delete icons and keeps the tooltip. Payment toggle and e-invoice submit are not part of this lock. Deleting the latest invoice frees that number: the next create reuses it, and the previous invoice becomes last.
+
+Readers stay **403**. Another company's invoice stays **403**.
 
 ### Invoice comment
 
@@ -168,7 +200,7 @@ Tests: `tests/Feature/OnDemandInvoiceAmountTest.php`, `tests/Unit/InvoiceAmountC
 
 | Surface | Behavior |
 |---------|----------|
-| Create and edit | Textarea. Help text: shown on the invoice screen and on the PDF. Edit does not change `course_id`. A paid invoice (`paid_at` set) cannot be edited. Update regenerates the PDF. |
+| Create and edit | Textarea. Help text: shown on the invoice screen and on the PDF. Edit does not change `course_id`. Only the unpaid last invoice in the company series can be edited. Update regenerates the PDF. |
 | Treasury list | Under the description (`.invoice-table__comment`, `white-space: pre-wrap`). |
 | PDF | Once, in the **Désignation** column, immediately under the first type `T` line (course title). `InvoiceGenerator::drawDesignationComment`: Helvetica Bold **12 pt** (`setTitleFont`), `MultiCell` width **108**. A multi-course invoice does not repeat it under later titles. With no `T` line, it is drawn once after the last line. It is not under the payment terms. |
 | CII | Extra `IncludedNote`, subject code **`AAI`**, after legal notes `PMT`, `PMD`, `AAB`. Whitespace-only comments are omitted. Not a priced line. |
@@ -190,9 +222,10 @@ If the PDF later disappears, viewing the invoice regenerates it with `InvoiceSer
 | `app/Http/Controllers/BillingNavController.php` | Monthly Invoice list |
 | `app/Support/PlanningBillingSummary.php` | Per-school HT / TTC for that list |
 | `app/Http/Controllers/BillingController.php` | Period navigation, setBill, jump unbilled |
-| `app/Http/Controllers/InvoiceController.php` | HT/TTC amounts, scope, comment, download, and paid lock |
-| `app/Http/Utility/Tools.php` | VAT 1.2, `invoiceHtFromForm`, `getInvoiceDetails` |
-| `app/Services/InvoiceService.php` | PDF, regeneration, course-scoped planning link |
+| `app/Http/Controllers/InvoiceController.php` | HT/TTC amounts, scope, bonus, comment, download, series lock |
+| `app/Models/Invoice.php` | `amountHt()` / `amountTtc()` including bonus; `canAlterDocument()` |
+| `app/Http/Utility/Tools.php` | VAT 1.2, `invoiceHtFromForm`, `invoiceOptionalHtFromForm`, `getInvoiceDetails` |
+| `app/Services/InvoiceService.php` | PDF, regeneration, bonus line, course-scoped planning link |
 | `app/Classes/InvoiceGenerator.php` | Comment in the Désignation column |
 | `app/Http/Controllers/SchoolController.php` | Billing data on `show` |
 | `app/Models/School.php` | `getBillingPlanning()`, unbilled lookup |

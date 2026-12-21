@@ -112,7 +112,7 @@ Le suivi **payée** (`paid_at`) reste indépendant du statut e-facture.
 
 L’envoi utilise **CII XML → Factur-X** via l’API convert SuperPDP. Le PDF TCPDF reste pour l’affichage VRP ; ce n’est **pas** le payload structuré.
 
-Les lignes viennent de `InvoiceService::resolveLines()` (lignes de type `T`) : planning déjà rattaché d’abord, sinon `Tools::getInvoiceDetails()` pour le mois, l’école et le `invoices.course_id` éventuel. Si aucune ne qualifie, le builder retombe sur `invoice.amount / 1.2` en une ligne C62. La TVA du builder CII est actuellement **fixe à 20 %**. L’échéance CII est **date d’émission + 1 jour**.
+Les lignes viennent de `InvoiceService::resolveLines()` (lignes de type `T`) : planning déjà rattaché d’abord, sinon `Tools::getInvoiceDetails()` pour le mois, l’école et le `invoices.course_id` éventuel. Une prime hors cours est ajoutée comme ligne `T` à part (quantité 1, PU HT) et entre dans les totaux de lignes et le total général CII. Si aucune ne qualifie, le builder retombe sur `invoice.amount / 1.2` en une ligne C62 et n’ajoute **pas** `bonus_amount`. La TVA du builder CII est actuellement **fixe à 20 %**. L’échéance CII est **date d’émission + 1 jour**.
 
 Un `invoices.comment` non vide est une `IncludedNote` supplémentaire, code sujet **`AAI`**, après les mentions fixes `PMT`, `PMD` et `AAB`. Ce n’est pas une ligne tarifée. Placement PDF : [Facturation par école — commentaire](v2-facturation-par-ecole.md#commentaire-de-facture).
 

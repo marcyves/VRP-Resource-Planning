@@ -25,7 +25,7 @@ La facturation se fait \textbf{sur la fiche \structure{}}, pas dans l'agenda.
 
 Bouton utile~: \menu{Sauter aux sessions non facturées} pour retrouver le dernier mois en attente.
 
-Le commentaire (2\,000 caractères au plus) est facultatif. Il s'affiche sous la description dans \menu{Trésorerie → Factures}, et une seule fois sur le PDF, sous le premier titre de la colonne Désignation. Une facture payée ne se modifie plus.
+Le commentaire (2\,000 caractères au plus) est facultatif. Il s'affiche sous la description dans \menu{Trésorerie → Factures}, et une seule fois sur le PDF, sous le premier titre de la colonne Désignation. Une prime hors cours facultative ajoute une ligne tarifée. Seule la dernière facture impayée de la série peut encore être modifiée.
 
 \begin{avertissement}
   \menu{Facturer} une \seance{} qui mélange des créneaux déjà facturés et des créneaux sans n° recopie le nouveau n° sur \textbf{tous} les créneaux de cette \seance{} pour le mois.
@@ -34,7 +34,7 @@ Le commentaire (2\,000 caractères au plus) est facultatif. Il s'affiche sous la
 \subsection{Suivre les encaissements}
 
 \begin{workflowstep}[Trésorerie]
-  \menu{Trésorerie} → synthèse mensuelle (émis, payé, planifié). \menu{Créer une dépense} part inclus dans la note du mois (montant TTC, \menu{TVA \%} à 20 par défaut)~; décochez la case pour une charge hors note. Importez un relevé \texttt{.xlsx} (onglet \menu{Banque}) et rapprochez les crédits avec vos factures.
+  \menu{Trésorerie} → synthèse mensuelle (émis, encaissé, à encaisser, planifié). \menu{À encaisser} compte les factures émises cette année encore impayées. \menu{Créer une dépense} part inclus dans la note du mois (montant TTC, \menu{TVA \%} à 20 par défaut)~; décochez la case pour une charge hors note. Importez un relevé \texttt{.xlsx} (onglet \menu{Banque}) et rapprochez les crédits avec vos factures.
 \end{workflowstep}
 
 \screenshot[keepaspectratio]{07-tresorerie.png}{Synthèse trésorerie}
