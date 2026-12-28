@@ -15,6 +15,7 @@ use App\Services\InvoiceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class InvoiceController extends Controller
@@ -229,39 +230,58 @@ class InvoiceController extends Controller
             $items = $this->invoiceService->buildOnDemandLines($request->description, $amountHt);
         }
 
+        // Atomicité : création, PDF et liaison planning réussissent ou
+        // échouent ensemble. La transaction couvre la base ; le fichier PDF
+        // n'étant pas transactionnel, il est supprimé en compensation si une
+        // étape échoue après son écriture (sauf s'il préexistait, ex. orphelin
+        // d'un ancien échec, pour ne pas détruire un fichier qui n'est pas
+        // le nôtre). Sans cela, un échec PDF laissait une facture en base
+        // sans fichier et un trou apparent dans la numérotation.
+        $pdfPath = "invoices/{$invoice_name}.pdf";
+        $pdfExistedBefore = Storage::exists($pdfPath);
+        $pdfWritten = false;
+
         try {
-            // 1. Logique de création de l'enregistrement en base de données
-            $invoice = Invoice::create([
-                'id' => $invoice_id,
-                'description' => $request->description,
-                'comment' => $request->input('comment') ?: null,
-                'bonus_label' => $bonusLabel,
-                'bonus_amount' => $bonusAmountTtc,
-                'bill_date' => Carbon::createFromFormat('d/m/Y', $bill_date)->format('Y-m-d'),
-                'company_id' => $company->id,
-                'school_id' => $school->id,
-                'course_id' => $courseId,
-                'amount' => $amountTtc,
-                'electronic_invoice_status' => ElectronicInvoiceStatus::Ready,
-                'electronic_status_at' => Carbon::now(),
-            ]);
+            DB::transaction(function () use (
+                $request, $invoice_id, $bonusLabel, $bonusAmountTtc, $bill_date,
+                $company, $school, $courseId, $amountTtc, $hasPlanningItems, $items,
+                &$pdfWritten
+            ) {
+                // 1. Logique de création de l'enregistrement en base de données
+                $invoice = Invoice::create([
+                    'id' => $invoice_id,
+                    'description' => $request->description,
+                    'comment' => $request->input('comment') ?: null,
+                    'bonus_label' => $bonusLabel,
+                    'bonus_amount' => $bonusAmountTtc,
+                    'bill_date' => Carbon::createFromFormat('d/m/Y', $bill_date)->format('Y-m-d'),
+                    'company_id' => $company->id,
+                    'school_id' => $school->id,
+                    'course_id' => $courseId,
+                    'amount' => $amountTtc,
+                    'electronic_invoice_status' => ElectronicInvoiceStatus::Ready,
+                    'electronic_status_at' => Carbon::now(),
+                ]);
 
-            if ($hasPlanningItems) {
-                $items = $this->invoiceService->appendBonusLine($invoice, $items);
-            }
+                if ($hasPlanningItems) {
+                    $items = $this->invoiceService->appendBonusLine($invoice, $items);
+                }
 
-            // 2. Génération et enregistrement physique du fichier via le Service
-            // Le service retourne le chemin (ex: "invoices/2024/facture_001.pdf")
-            $this->invoiceService->saveToDisk($invoice, $items);
+                // 2. Génération et enregistrement physique du fichier via le Service
+                // Marqué avant l'appel pour couvrir une écriture partielle ;
+                // sûr car la création ci-dessus a réservé ce numéro (PK).
+                $pdfWritten = true;
+                $this->invoiceService->saveToDisk($invoice, $items);
 
-            // 4. Lier les sessions de planning à cette facture
-            $this->invoiceService->linkPlanningToInvoice(
-                $school->id,
-                $request->month,
-                $request->year,
-                $invoice->id,
-                $courseId
-            );
+                // 3. Lier les sessions de planning à cette facture
+                $this->invoiceService->linkPlanningToInvoice(
+                    $school->id,
+                    $request->month,
+                    $request->year,
+                    $invoice->id,
+                    $courseId
+                );
+            });
 
             session()->flash('success', __('messages.invoice_saved_success', ['name' => $invoice_name]));
 
@@ -270,7 +290,14 @@ class InvoiceController extends Controller
             }
 
             return redirect(route('treasury.invoices.index'));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // Ne supprimer que le fichier écrit par cette requête : un échec
+            // avant l'écriture (ex. numéro déjà pris) ne doit pas effacer le
+            // PDF d'une autre facture.
+            if ($pdfWritten && ! $pdfExistedBefore) {
+                Storage::delete($pdfPath);
+            }
+
             report($e);
             session()->flash('danger', __('messages.invoice_save_error'));
 
