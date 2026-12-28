@@ -16,7 +16,7 @@
     </x-slot>
 
     <section>
-        <form>
+        <form
             class="group-form treasury-expense-form nice-form"
             method="post"
             action="{{ $expense->exists ? route('treasury.expenses.update', $expense) : route('treasury.expenses.store') }}"
