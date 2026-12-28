@@ -13,7 +13,7 @@ Fiches wiki : modèle métier, parcours utilisateur et **contexte terminologique
 | [Contexte métier clients & projets](contexte-metier-clients-projets.md) | Faisabilité, traductions, correspondances |
 | [Phase 1 — terminologie](phase-1-terminologie.md) | Profil, locales, middleware |
 | [Configuration](configuration.md) | Variables d’environnement et fiche entreprise |
-| [Administration plateforme](administration-plateforme.md) | Initialisation super-admin, provisionnement tenant, frontières d'accès |
+| [Administration plateforme](administration-plateforme.md) | Initialisation super-admin, provisionnement tenant, rôle lecteur, frontières d'accès |
 | [Libellés mode consulting](libelles-consulting.md) | Correspondances et libellés spécifiques |
 | [Libellés mode médical](libelles-medical.md) | Structure / prestation / séance / patient |
 | [Parcours groupes](parcours-groupes.md) | Flux instructeur, archive vs détacher, duplication |

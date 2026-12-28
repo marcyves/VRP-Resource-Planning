@@ -84,10 +84,10 @@ On `school.show?panel=documents` (Edit mode):
 | Route | `POST /school/{school_id}/document` (`document.store`) |
 | Fields | `description` required; `year`; file `document` |
 | File types | PDF, DOC, DOCX — max **4096 KB** (`DocumentController@store`) |
-| Storage | `storage/app/public/data_store/{timestamp}_{originalName}` — needs `php artisan storage:link` |
-| List / delete | `documents-school-table`; delete via Alpine `documentDelete` → `documents.destroy` |
+| Storage | Private `local` disk: `storage/app/data_store/{uuid}.{ext}`. The original filename is not kept. `show` streams the file through the controller (local disk first, then `public` for older uploads under the same relative path). `storage:link` is not required for new files. Another company’s document or school id is 404 |
+| List / delete | `documents-school-table`; delete via Alpine `documentDelete` → `documents.destroy`, which deletes the file on both disks |
 
-`DocumentController::edit` is empty; the edit button on the table currently has no implementation.
+`DocumentController::edit` checks the company, then redirects back. There is still no edit screen.
 
 ## “Distinct groups” rule
 

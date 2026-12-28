@@ -18,12 +18,13 @@ Le mode est **par école** (`schools.context`), pas au niveau entreprise — les
 
 | Panneau | Query | Contenu |
 |---------|-------|---------|
-| Cours / activités | `courses` (défaut) | Tableau des cours + bloc facturation |
+| Cours / activités | `courses` (défaut) | Tableau des cours. La facturation n’est pas sur ce panneau |
+| Facturation | `billing` | Tableaux de sessions et actions de facture (`school-billing-section`). `?focus=billing` sélectionne ce panneau |
 | Groupes / étudiants | `groups` | Groupes liés actifs/inactifs (occurrences toutes années) |
-| Détails | `details` | Adresse / métadonnées (`address` redirige ici) |
+| Détails | `details` | Adresse et identifiants légaux (`address` redirige ici). La suppression de l’école est la zone de danger de ce panneau, mode Édition seulement. Une école qui a encore des cours affiche `school_delete_has_courses` et reste |
 | Documents | `documents` | Documents de l’école (PDF/DOC/DOCX, max 4 Mo — [parcours de création](parcours-creation-ecole.md)) |
 
-`?focus=billing` force le panneau cours (la facturation y vit). Après édition, la redirection atterrit sur `?panel=details`.
+Une bande de synthèse est au-dessus de chaque panneau : sessions passées non facturées, factures impayées de cette école (toutes années) et prochaine session. Chiffres : [facturation par école](v2-facturation-par-ecole.md#bande-de-synthèse). Après édition, la redirection atterrit sur `?panel=details`.
 
 ## Où ça s’applique
 

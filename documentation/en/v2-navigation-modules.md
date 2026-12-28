@@ -7,7 +7,7 @@
 | Element | Files | Role |
 |---------|-------|------|
 | Sidebar | `resources/views/layouts/navigation.blade.php`, `resources/js/sidebar.js`, `resources/css/shell.css`, `navigation.css` | Main menu, compact mode, logo, sign out |
-| Topbar | `resources/views/layouts/topbar.blade.php` | Page title, theme, Edit/Browse toggle in front of the name (direct link to the profile) |
+| Topbar | `resources/views/layouts/topbar.blade.php` | Page title, theme, Edit/Browse toggle in front of the name (direct link to the profile). The toggle only hides controls. Readers are blocked by `tenant.writer` — [platform administration](platform-administration.md#reader-role) |
 | Layout | `resources/views/layouts/app.blade.php` | Sidebar + content grid |
 
 ### Sidebar menu (order — company user)

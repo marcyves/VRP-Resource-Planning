@@ -21,14 +21,52 @@ Public self-registration is disabled by default and does not provision a company
 |-------|---------------|--------------|-------------------|
 | Super admin | `status_id` resolves to `super admin`, `company_id = null` | `/super-admin/companies` | Tenant routes redirect to the company admin list |
 | Tenant admin | `company_id` set, role `Status::ADMIN` | `/home`, tenant modules, `/admin/login-stats` | `/super-admin/*` returns 403; login stats are company-scoped |
-| Tenant editor/reader | `company_id` set, role `Status::EDITOR` or `Status::READER` | `/home` and tenant modules | `/admin/login-stats` and `/super-admin/*` return 403 |
+| Tenant editor | `company_id` set, role `Status::EDITOR` | `/home` and tenant modules, including writes | `/admin/login-stats` and `/super-admin/*` return 403. Browse mode hides buttons; write endpoints still succeed |
+| Tenant reader | `company_id` set, role `Status::READER` | GET of `/home` and tenant modules, plus the navigation and profile POSTs listed below | Every other mutating request returns 403 |
 | Authenticated user without company | Not a super admin and no `company_id` | None | Tenant middleware aborts 403 |
 
 Route boundaries are defined in `routes/web.php`:
 
 - `/super-admin/*` uses `auth` and the `superadmin` middleware alias;
-- tenant routes use `auth`, `tenant`, and `SetTerminologyLocale`;
+- `/home` and `/dashboard` use `auth`, `verified`, `tenant`, and `SetTerminologyLocale` (GET only);
+- the other tenant routes use `auth`, `tenant`, `tenant.writer`, and `SetTerminologyLocale`;
 - login redirects through `User::homePath()`.
+
+## Reader role
+
+The Edit/Browse toggle is not an authorization boundary. `User::getMode()` returns `Browse` for anyone who is neither admin nor editor, and the views hide write controls in that mode. `EnsureTenantWriter` (middleware alias `tenant.writer`) rejects the write.
+
+| Request | Reader | Editor, including Browse mode |
+|---------|--------|-------------------------------|
+| Safe method (GET, HEAD, OPTIONS) | Allowed | Allowed |
+| POST, PUT, PATCH, DELETE on a business route | 403 | Allowed |
+| Allowlisted navigation and profile routes | Allowed | Allowed |
+
+The allowlist is `date.select`, `school.semester`, `school.year`, `planning.period`, `planning.selectSchool`, `planning.selectCourse`, `invoice.selectSchool`, `profile.update`, `profile.destroy`, and `profile.switch`.
+
+`profile.switch` may store `users.mode = Edit` for a reader. The next `getMode()` still returns Browse, and business writes stay 403. An editor who switches to Browse can still call those endpoints directly.
+
+`ProfileUpdateRequest` does not accept `status_id` or `company_id`. `ProfileController::update` fills only the validated fields, so a profile save cannot change role or company. Roles are assigned from the super-admin company page.
+
+`GET /admin/login-stats` sits in the `tenant.writer` group, but `LoginStatisticsController` still returns 403 unless `User::isAdmin()`.
+
+## Cross-tenant record access
+
+Guessing another company's id does not open the record. Most of these checks return **404** so the id is not confirmed.
+
+| Surface | Other company |
+|---------|----------------|
+| School show, edit, update, destroy | 404 |
+| Planning edit, update, duplicate, delete. Update that posts another company's course or group | 404 |
+| Document show, destroy, and upload (`document.store`) | 404 |
+| Calendar history | Row omitted. Reimport and destroy: 404 |
+| Invoice download and `POST invoice.payed` | 404. `GET /invoice/payed/{id}` is not routed (405) |
+| Invoice edit, update, destroy | 403 after route-model binding (`authorizeInvoice`) |
+| Calendar mapping course or group id | Dropped by `tenantMappings`; import continues without that target |
+
+New school files are stored on the private `local` disk. Remote ICS URLs must pass `SafeRemoteUrl` before they are fetched. Details: [school documents](school-creation-workflow.md#school-documents), [remote ICS URLs](calendar-import.md#remote-ics-urls).
+
+Coverage: `tests/Feature/TenantIsolationTest.php`.
 
 ## Bootstrap runbook
 
@@ -84,7 +122,7 @@ Most business data is reached through the authenticated user's `company_id`.
 - Courses are scoped through their school. Course create/update also require `program_id` to belong to the current company.
 - Company terminology is resolved from `companies.terminology_profile`; the environment variable `TERMINOLOGY_PROFILE` is only the fallback when no company is loaded.
 
-When adding a new tenant feature, follow the same pattern: protect the route with the `tenant` middleware and query records through the current user's company.
+When adding a new tenant feature, follow the same pattern: protect the route with `tenant` and `tenant.writer`, and query records through the current user's company. A missing foreign record should 404, not render another tenant's data.
 
 ## Company deletion
 
@@ -135,6 +173,9 @@ Coverage: `tests/Feature/LandingPageTest.php`.
 | `/demande-acces` POST is 429 | Throttle `5,1` on `account-request.store` |
 | Signed-in user still sees `/` | `WelcomeController::index` should redirect to `User::homePath()`; check the session |
 | Signed-in user can open `/tarifs` (and the other marketing routes) | Expected. Only `GET /` redirects |
+| Reader POST returns 403 while buttons were visible | `status_id` is `Status::READER`. Browse/Edit does not grant writes |
+| Editor in Browse still changes data from a direct request | Expected. `tenant.writer` allows `isAdmin()` and `isEditor()` |
+| Posted `status_id` on the profile form has no effect | The field is absent from `ProfileUpdateRequest` |
 
 ## Key files
 
@@ -143,6 +184,8 @@ Coverage: `tests/Feature/LandingPageTest.php`.
 | `app/Console/Commands/CreateSuperAdminCommand.php` | Bootstrap command |
 | `app/Http/Middleware/EnsureSuperAdmin.php` | Protects platform routes |
 | `app/Http/Middleware/EnsureTenantUser.php` | Keeps tenant routes company-scoped |
+| `app/Http/Middleware/EnsureTenantWriter.php` | 403 for non-editor writes, with a navigation/profile allowlist |
+| `app/Support/SafeRemoteUrl.php` | SSRF check for remote ICS URLs |
 | `app/Http/Controllers/SuperAdmin/CompanyController.php` | Company list, create, update, delete |
 | `app/Http/Controllers/SuperAdmin/CompanyUserController.php` | Adds tenant users |
 | `app/Http/Controllers/AccountRequestController.php` | Guest `/demande-acces` mail |
@@ -157,10 +200,12 @@ Coverage: `tests/Feature/LandingPageTest.php`.
 | `tests/Feature/SuperAdmin/*` | Platform route and provisioning coverage |
 | `tests/Feature/LandingPageTest.php` | Landing + account-request coverage |
 | `tests/Feature/ProgramCompanyScopeTest.php` | Program tenant isolation |
+| `tests/Feature/TenantIsolationTest.php` | Cross-tenant 404s, reader 403, profile role lock, `SafeRemoteUrl` |
 
 ## Common pitfalls
 
 - Keep `VRP_ALLOW_REGISTRATION=false` for managed multi-tenant deployments. Public registration creates a plain user without tenant context; tenant middleware requires `company_id` before regular modules can be used.
+- Do not treat Browse/Edit as authorization. Readers are `Status::READER`; the server check is `tenant.writer`. Hiding a button is not enough.
 - Do not treat `/demande-acces` as signup. It only emails operators.
 - Do not attach business records to a super admin. The platform account intentionally has `company_id = null`.
 - Choose invoice prefixes carefully. They are unique, uppercased, and used to associate legacy planning invoice identifiers.

@@ -31,7 +31,7 @@ Company
 
 ## Important notes
 
-- A **program** belongs to the **company** (`programs.company_id`, `Program::forCurrentCompany()`). It is reusable across that company's schools, not across tenants. List labels prefer `short_description` (nullable, max 80) over `name` (`Program::listLabel()`).
+- A **program** belongs to the **company** (`programs.company_id`, `Program::forCurrentCompany()`). It is reusable across that company's schools, not across tenants. List labels prefer `short_description` (nullable, max 80) over `name` (`Program::listLabel()`). Deleting a program that still has courses hits the foreign key (`23000`). `ProgramController::destroy` flashes `program_delete_in_use` and returns to the list. It does not return 500.
 - **`schools.code`** is optional. When set, it must be unique **inside the company** (application validation on create/update — no unique DB index). See [Creation workflow](school-creation-workflow.md#school-code-optional-unique-per-company).
 - A **group** belongs to the **company**; the link to a course uses **`group_course`** (one group can be linked to several courses via “link”).
 - **`groups.active`** hides a group from planning without removing links or history.

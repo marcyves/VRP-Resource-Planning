@@ -13,7 +13,7 @@ Wiki-style guides: data model, user workflows, and **terminology profiles** (tra
 | [Clients & projects business context](business-context-clients-projects.md) | Feasibility, i18n, term mapping |
 | [Phase 1 — terminology](phase-1-terminology.md) | Company profile, locales, middleware |
 | [Configuration](configuration.md) | Environment variables and company settings |
-| [Platform administration](platform-administration.md) | Super-admin bootstrap, tenant provisioning, access boundaries |
+| [Platform administration](platform-administration.md) | Super-admin bootstrap, tenant provisioning, reader role, access boundaries |
 | [Consulting labels](consulting-labels.md) | Label mapping and consulting-specific strings |
 | [Medical labels](medical-labels.md) | Structure / service / session / patient overlays |
 | [Group workflow](group-workflow.md) | Instructor flow, archive vs unlink, duplication |
