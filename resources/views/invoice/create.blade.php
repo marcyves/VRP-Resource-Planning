@@ -177,12 +177,12 @@
                                 <li class="invoice-create-items__row">
                                     @if (($item[5] ?? $item[4] ?? '') == 'T')
                                         <strong>{{ htmlspecialchars($item[0]) }}</strong>
-                                        <span class="invoice-create-items__meta">{{ __('messages.rate') }}: @money($item[2])€ · {{ __('messages.hours') }}: @money($item[3])</span>
+                                        <span class="invoice-create-items__meta">{{ __('messages.rate') }}: @money($item[2]) · {{ __('messages.hours') }}: {{ number_format((float) $item[3], 2, ',', ' ') }}</span>
                                     @else
                                         <span>{{ htmlspecialchars($item[0]) }}</span>
                                         <span class="invoice-create-items__meta">
                                             @if (is_numeric($item[2]))
-                                                {{ $item[1] }} @money($item[2])€ {{ $item[3] }}h
+                                                {{ $item[1] }} @money($item[2]) {{ $item[3] }}h
                                             @else
                                                 {{ $item[1] }} {{ $item[2] }} {{ $item[3] }}
                                             @endif

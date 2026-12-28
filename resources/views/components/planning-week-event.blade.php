@@ -27,7 +27,7 @@
             <button
                 type="button"
                 class="planning-quick-action"
-                title="{{ __('messages.planning_duplicate_custom_date') }}"
+                title="{{ __('messages.planning_duplicate_custom_date') }}" aria-label="{{ __('messages.duplicate') }} : {{ __('messages.planning_duplicate_custom_date') }}"
                 data-planning-duplicate-open
                 data-duplicate-url="{{ route('planning.duplicate', $event->id) }}"
                 data-duplicate-date="{{ $duplicateDefaultDate }}"
@@ -37,7 +37,7 @@
             <button
                 type="button"
                 class="icon icon--delete"
-                aria-label="{{ __('messages.delete') }}"
+                aria-label="{{ __('messages.delete') }} — {{ $eventLabel }}" title="{{ __('messages.delete') }}"
                 data-planning-delete
                 data-delete-url="{{ route('planning.delete', $event->id) }}"
                 data-delete-label="{{ e($eventLabel) }}"

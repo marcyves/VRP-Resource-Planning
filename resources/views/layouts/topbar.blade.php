@@ -31,9 +31,9 @@
 
             @unless (Auth::user()->isSuperAdmin())
                 <div class="toggle-system app-topbar__mode">
-                    <span class="toggle-label">{{ Auth::user()->getMode() }}</span>
+                    <span class="toggle-label">{{ Auth::user()->getMode() == 'Edit' ? __('messages.mode_edit') : __('messages.mode_browse') }}</span>
                     <label class="toggle-container edit" for="edit-toggle">
-                        <input class="toggle-checkbox" type="checkbox" id="edit-toggle" {{ Auth::user()->getMode() == 'Edit' ? 'checked' : '' }}>
+                        <input class="toggle-checkbox" type="checkbox" id="edit-toggle" aria-label="{{ __('messages.mode_toggle') }}" title="{{ __('messages.mode_toggle') }}" {{ Auth::user()->getMode() == 'Edit' ? 'checked' : '' }}>
                         <span class="toggle-track">
                             <span class="toggle-thumb"></span>
                         </span>

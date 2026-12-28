@@ -146,7 +146,7 @@
             <form
                 action="{{ route('super-admin.companies.destroy', $company) }}"
                 method="post"
-                onsubmit="return confirm(@json(__('messages.super_admin_company_delete_confirm', ['name' => $company->name])));"
+                data-confirm-message="{{ __('messages.super_admin_company_delete_confirm', ['name' => $company->name]) }}"
             >
                 @csrf
                 @method('delete')

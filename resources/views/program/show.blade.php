@@ -51,11 +51,11 @@
             </article>
             <article>
                 <span>{{ __('messages.total_gain') }}</span>
-                <strong>@money($totalBudget) €</strong>
+                <strong>@money($totalBudget)</strong>
             </article>
             <article>
                 <span>{{ __('messages.hour_rate') }}</span>
-                <strong>{{ $totalHours > 0 ? number_format($totalBudget / $totalHours, 2) : '0.00' }} €/h</strong>
+                <strong>{{ $totalHours > 0 ? \App\Support\Money::format($totalBudget / $totalHours) : \App\Support\Money::format(0) }}/h</strong>
             </article>
         </div>
     </section>
@@ -99,8 +99,8 @@
                                 <td class="date">{{ $course->semester }}</td>
                                 <td class="date">{{ $course->sessions }} × {{ $course->session_length }}h</td>
                                 <td class="date">{{ $course->groups_count }}</td>
-                                <td class="money">@money($course->rate) €/h</td>
-                                <td class="money">@money($courseTotal) €</td>
+                                <td class="money">@money($course->rate)/h</td>
+                                <td class="money">@money($courseTotal)</td>
                                 @if (Auth::user()->getMode() == 'Edit')
                                     <td class="card-actions">
                                         <form action="{{ route('course.edit', $course->id) }}" method="get">

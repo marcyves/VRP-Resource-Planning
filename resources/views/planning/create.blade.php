@@ -5,11 +5,11 @@
 
     @php
     $formatMoney = function (float $amount): string {
-        return number_format($amount, 2, ',', ' ').' €';
+        return \App\Support\Money::format($amount);
     };
 
     $formatRate = function (float $rate): string {
-        return number_format($rate, 2, ',', ' ').' €/h';
+        return \App\Support\Money::format($rate).'/h';
     };
 
     $formatSessionLength = function ($value): string {

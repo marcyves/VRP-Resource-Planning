@@ -478,7 +478,7 @@ class BankController extends Controller
 
         if ($remaining > 0.02) {
             session()->flash('success', __('messages.bank_match_partial_success', [
-                'amount' => number_format($remaining, 2, ',', ' '),
+                'amount' => \App\Support\Money::amount($remaining),
             ]));
 
             return;

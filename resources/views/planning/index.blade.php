@@ -26,7 +26,7 @@
                     </span>
                     <span class="planning-toolbar__stat">
                         <span class="planning-toolbar__stat-icon" aria-hidden="true"><x-rune-icon name="wallet" :size="16" /></span>
-                        {{ number_format($periodBudgetTtc, 2, ',', ' ') }} €
+                        @money($periodBudgetTtc)
                     </span>
             @if ($unbilledSchools->isNotEmpty())
                 </a>

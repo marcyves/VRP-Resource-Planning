@@ -5,10 +5,10 @@
             return '—';
         }
         if ($item instanceof \App\Models\Invoice) {
-            return __('messages.bank_match_invoice', ['id' => $item->id, 'amount' => number_format($item->amountTtc(), 2, ',', ' ')]);
+            return __('messages.bank_match_invoice', ['id' => $item->id, 'amount' => \App\Support\Money::amount($item->amountTtc())]);
         }
         if ($item instanceof \App\Models\Expense) {
-            return __('messages.bank_match_expense', ['label' => $item->label, 'amount' => number_format((float) $item->amount, 2, ',', ' ')]);
+            return __('messages.bank_match_expense', ['label' => $item->label, 'amount' => \App\Support\Money::amount($item->amount)]);
         }
         if ($item instanceof \App\Models\ExpenseReport) {
             return __('messages.bank_match_expense_report', [

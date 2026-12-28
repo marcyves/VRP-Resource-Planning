@@ -55,6 +55,7 @@
         </main>
 
         @include('layouts.footer')
+        <x-confirm-dialog />
     </div>
 </body>
 

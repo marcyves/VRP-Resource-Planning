@@ -62,7 +62,7 @@
                     {{ \Carbon\Carbon::parse($event->begin)->format('H:i') }}: {{ $event->short_name }} ({{ $event->group_short_name }})
                 </div>
                 <div class="planning-event-gain">
-                    {{ \Carbon\Carbon::parse($event->end)->format('H:i') }}: {{ number_format($event->session_length * $event->rate, 2) }} €
+                    {{ \Carbon\Carbon::parse($event->end)->format('H:i') }}: @money($event->session_length * $event->rate)
                 </div>
             </a>
             <div class="planning-tools" role="toolbar" aria-label="{{ __('messages.actions') }}">
@@ -70,21 +70,21 @@
                     <form action="{{ route('planning.duplicate', $event->id) }}" method="post">
                         @csrf
                         <input type="hidden" name="offset" value="tomorrow">
-                        <button type="submit" class="planning-quick-action" title="{{ __('messages.planning_duplicate_tomorrow') }}">
+                        <button type="submit" class="planning-quick-action" title="{{ __('messages.planning_duplicate_tomorrow') }}" aria-label="{{ __('messages.duplicate') }} : {{ __('messages.planning_duplicate_tomorrow') }}">
                             +1j
                         </button>
                     </form>
                     <form action="{{ route('planning.duplicate', $event->id) }}" method="post">
                         @csrf
                         <input type="hidden" name="offset" value="next_week">
-                        <button type="submit" class="planning-quick-action" title="{{ __('messages.planning_duplicate_next_week') }}">
+                        <button type="submit" class="planning-quick-action" title="{{ __('messages.planning_duplicate_next_week') }}" aria-label="{{ __('messages.duplicate') }} : {{ __('messages.planning_duplicate_next_week') }}">
                             +1s
                         </button>
                     </form>
                     <button
                         type="button"
                         class="planning-quick-action"
-                        title="{{ __('messages.planning_duplicate_custom_date') }}"
+                        title="{{ __('messages.planning_duplicate_custom_date') }}" aria-label="{{ __('messages.duplicate') }} : {{ __('messages.planning_duplicate_custom_date') }}"
                         data-planning-duplicate-open
                         data-duplicate-url="{{ route('planning.duplicate', $event->id) }}"
                         data-duplicate-date="{{ $duplicateDefaultDate }}"
@@ -95,7 +95,7 @@
                 <button
                     type="button"
                     class="icon icon--delete"
-                    aria-label="{{ __('messages.delete') }}"
+                    aria-label="{{ __('messages.delete') }} — {{ $eventLabel }}" title="{{ __('messages.delete') }}"
                     data-planning-delete
                     data-delete-url="{{ route('planning.delete', $event->id) }}"
                     data-delete-label="{{ e($eventLabel) }}"
@@ -110,7 +110,7 @@
                     {{ \Carbon\Carbon::parse($event->begin)->format('H:i') }}: {{ $event->short_name }} ({{ $event->group_short_name }})
                 </div>
                 <div class="planning-event-gain">
-                    {{ \Carbon\Carbon::parse($event->end)->format('H:i') }}: {{ number_format($event->session_length * $event->rate, 2) }} €
+                    {{ \Carbon\Carbon::parse($event->end)->format('H:i') }}: @money($event->session_length * $event->rate)
                 </div>
                 @if($event->invoice_id)
                 <div class="planning-entry-locked" title="{{ __('messages.session_locked_by_invoice') }}">
@@ -126,6 +126,6 @@
     @endforeach
     <div class="spacer"></div>
     <div class="planning-total">
-        {{$day_hours}} {{ __('messages.hours_initial') }} - {{number_format($day_gain,2)}} €
+        {{$day_hours}} {{ __('messages.hours_initial') }} - @money($day_gain)
     </div>
 </div>

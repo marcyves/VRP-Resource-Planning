@@ -70,7 +70,7 @@ class ExpenseVatNonRecoverableTest extends TestCase
             ->assertOk()
             ->assertSee('Restaurant client', false)
             ->assertSee(__('messages.vat_non_recoverable_short'), false)
-            ->assertSee('120.00', false)
+            ->assertSee('120,00 €', false)
             ->assertDontSee('100.00', false);
 
         $pdf = $this->actingAs($admin)

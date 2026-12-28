@@ -234,7 +234,7 @@ class ExpenseCategoryCatalogTest extends TestCase
         $this->assertYearGrandTotal($html, 'treasury', 341.60);
         $this->assertGrandTotal($html, 18.40, 360.00, 341.60);
         $this->assertSame(1, preg_match(
-            '/data-year-row-total="invoices"[^>]*>\s*'.preg_quote('360.00€', '/').'/',
+            '/data-year-row-total="invoices"[^>]*>\s*'.preg_quote('360,00 €', '/').'/',
             $html
         ));
         $this->assertStringNotContainsString('999.00€', $html);
@@ -1420,7 +1420,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
     private function assertCatalogTotal(string $html, string $key, float $ttc): void
     {
-        $pattern = '/data-catalog-totals="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote(__('messages.amount_ttc'), '/').'.*?'.preg_quote(number_format($ttc, 2).'€', '/').'/s';
+        $pattern = '/data-catalog-totals="'.preg_quote($key, '/').'"[^>]*>.*?'.preg_quote(__('messages.amount_ttc'), '/').'.*?'.preg_quote(\App\Support\Money::format($ttc), '/').'/s';
 
         $this->assertSame(1, preg_match($pattern, $html), "Missing TTC total for {$key} ({$ttc}).");
         $this->assertDoesNotMatchRegularExpression(
@@ -1453,7 +1453,7 @@ class ExpenseCategoryCatalogTest extends TestCase
     private function assertYearMonthTotal(string $html, string $kind, int $month, float $ttc): void
     {
         $amount = number_format($ttc, 2, '.', '');
-        $formatted = preg_quote(number_format($ttc, 2).'€', '/');
+        $formatted = preg_quote(\App\Support\Money::format($ttc), '/');
         $pattern = '/data-year-month-total="'.preg_quote($kind.':'.$month, '/').'"[^>]*data-amount="'.preg_quote($amount, '/').'"[^>]*>\s*'.$formatted.'/s';
 
         $this->assertSame(1, preg_match($pattern, $html), "Missing {$kind} month total {$month} = {$ttc}.");
@@ -1461,7 +1461,7 @@ class ExpenseCategoryCatalogTest extends TestCase
 
     private function assertYearGrandTotal(string $html, string $kind, float $ttc): void
     {
-        $formatted = preg_quote(number_format($ttc, 2).'€', '/');
+        $formatted = preg_quote(\App\Support\Money::format($ttc), '/');
         $pattern = '/data-year-grand-total="'.preg_quote($kind, '/').'"[^>]*>\s*'.$formatted.'/';
 
         $this->assertSame(1, preg_match($pattern, $html), "Missing {$kind} year grand total {$ttc}.");
@@ -1477,7 +1477,7 @@ class ExpenseCategoryCatalogTest extends TestCase
             'credit' => $credit,
             'treasury' => $treasury,
         ] as $kind => $ttc) {
-            $amount = preg_quote(number_format($ttc, 2).'€', '/');
+            $amount = preg_quote(\App\Support\Money::format($ttc), '/');
             $pattern = '/data-catalog-total="'.preg_quote($kind, '/').'"[^>]*>.*?'.$amount.'/s';
             $this->assertSame(1, preg_match($pattern, $html), "Missing header {$kind} total {$ttc}.");
         }

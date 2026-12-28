@@ -279,8 +279,8 @@ class InvoiceBonusLineTest extends TestCase
             ->assertOk()
             ->assertSee('Facture liste prime', false)
             ->assertSee('Prime déplacement', false)
-            ->assertSee('150.00', false)
-            ->assertSee('180.00', false);
+            ->assertSee('150,00 €', false)
+            ->assertSee('180,00 €', false);
     }
 
     public function test_edit_updates_bonus_until_paid(): void

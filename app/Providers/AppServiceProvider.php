@@ -41,15 +41,15 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Blade::directive('money', function ($value) {
-            return "<?php echo number_format($value, 2); ?>€";
+            return "<?php echo \\App\\Support\\Money::format($value); ?>";
         });
 
         Blade::directive('moneyBoth', function ($value) {
-            return "<?php echo number_format($value, 2); ?>€ / <?php echo number_format($value*1.2, 2); ?>€";
+            return "<?php echo \\App\\Support\\Money::format($value); ?> / <?php echo \\App\\Support\\Money::format($value * 1.2); ?>";
         });
 
         Blade::directive('moneyVAT', function ($value) {
-            return "<?php echo number_format($value*1.2, 2); ?>€";
+            return "<?php echo \\App\\Support\\Money::format($value * 1.2); ?>";
         });
 
         Blade::directive('formatDate', function ($value) {

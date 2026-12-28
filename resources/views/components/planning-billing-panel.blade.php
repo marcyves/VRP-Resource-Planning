@@ -21,10 +21,10 @@
                         <strong class="planning-billing-card__name">{{ $school['name'] }}</strong>
                         <span class="planning-billing-card__amount">
                             @if ($hasUnbilled)
-                                {{ number_format($school['unbilled_amount_ttc'], 2, ',', ' ') }} € TTC
+                                @money($school['unbilled_amount_ttc']) TTC
                                 <span class="planning-billing-card__amount-note">{{ __('messages.planning_billing_unbilled_amount') }}</span>
                             @else
-                                {{ number_format($school['amount_ttc'], 2, ',', ' ') }} € TTC
+                                @money($school['amount_ttc']) TTC
                             @endif
                         </span>
                         <span class="planning-billing-card__meta">

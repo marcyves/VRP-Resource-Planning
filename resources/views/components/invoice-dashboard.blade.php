@@ -6,7 +6,7 @@
     $chart = $dashboard['chart'];
     $year = $dashboard['year'];
 
-    $formatMoney = fn (float $amount): string => number_format($amount, 2, ',', ' ').' €';
+    $formatMoney = fn (float $amount): string => \App\Support\Money::format($amount);
 @endphp
 
 <section class="invoice-dashboard" aria-labelledby="invoice-dashboard-title">
@@ -115,7 +115,7 @@
                         <dt>{{ __('messages.rate_short') }}</dt>
                         <dd class="value-money">
                             @if ($totals['hourly_rate'] !== null)
-                                {{ number_format($totals['hourly_rate'], 2, ',', ' ') }} €/h
+                                @money($totals['hourly_rate'])/h
                             @else
                                 —
                             @endif
@@ -150,17 +150,17 @@
                         <div class="treasury-histogram__bars">
                             <span class="treasury-histogram__bar treasury-histogram__bar--issued"
                                 style="height: {{ $month['issued_height'] }}%;"
-                                title="{{ __('messages.invoices_ttc') }}: {{ number_format($month['issued_amount'], 2, ',', ' ') }} €"></span>
+                                title="{{ __('messages.invoices_ttc') }}: @money($month['issued_amount'])"></span>
                             <span class="treasury-histogram__bar treasury-histogram__bar--paid"
                                 style="height: {{ $month['paid_height'] }}%;"
-                                title="{{ __('messages.paid_invoices_ttc') }}: {{ number_format($month['paid_amount'], 2, ',', ' ') }} €"></span>
+                                title="{{ __('messages.paid_invoices_ttc') }}: @money($month['paid_amount'])"></span>
                             <span class="treasury-histogram__bar treasury-histogram__bar--planned"
                                 style="height: {{ $month['planned_height'] }}%;"
-                                title="{{ __('messages.planned_amounts') }}: {{ number_format($month['planned_amount_ttc'], 2, ',', ' ') }} €"></span>
+                                title="{{ __('messages.planned_amounts') }}: @money($month['planned_amount_ttc'])"></span>
                             @if ($month['bank_balance'] !== null)
                                 <span class="treasury-histogram__bar treasury-histogram__bar--bank"
                                     style="height: {{ $month['bank_height'] }}%;"
-                                    title="{{ __('messages.bank_balance') }}: {{ number_format($month['bank_balance'], 2, ',', ' ') }} €"></span>
+                                    title="{{ __('messages.bank_balance') }}: @money($month['bank_balance'])"></span>
                             @endif
                         </div>
                         <span class="treasury-histogram__label">{{ $month['label'] }}</span>
@@ -212,7 +212,7 @@
                         <td class="value-hours">{{ number_format($month['worked_hours'], 1, ',', ' ') }} h</td>
                         <td class="value-money">
                             @if ($month['hourly_rate'] !== null)
-                                {{ number_format($month['hourly_rate'], 2, ',', ' ') }} €/h
+                                @money($month['hourly_rate'])/h
                             @else
                                 —
                             @endif
@@ -239,7 +239,7 @@
                     <td class="value-hours">{{ number_format($totals['worked_hours'], 1, ',', ' ') }} h</td>
                     <td class="value-money">
                         @if ($totals['hourly_rate'] !== null)
-                            {{ number_format($totals['hourly_rate'], 2, ',', ' ') }} €/h
+                            @money($totals['hourly_rate'])/h
                         @else
                             —
                         @endif

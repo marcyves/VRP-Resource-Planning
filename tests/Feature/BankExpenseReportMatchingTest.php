@@ -60,7 +60,7 @@ class BankExpenseReportMatchingTest extends TestCase
 
         $this->assertStringContainsString('expense_report:'.$report->id, $html);
         $this->assertStringContainsString($expectedReport, $html);
-        $this->assertStringContainsString('Note de frais Avril 2026 — 150.00€', $html);
+        $this->assertStringContainsString('Note de frais Avril 2026 — 150,00 €', $html);
         $this->assertStringContainsString('Note de frais', $html);
         $this->assertStringContainsString('avril 2026', mb_strtolower($html));
         $this->assertStringNotContainsString('Péage autoroute', $html);
@@ -326,8 +326,8 @@ class BankExpenseReportMatchingTest extends TestCase
         $this->assertStringContainsString('expense:'.$withoutCategory->id, $html);
         $this->assertStringContainsString($this->expectedExpenseDropdownLabel($withCategory), $html);
         $this->assertStringContainsString($this->expectedExpenseDropdownLabel($withoutCategory), $html);
-        $this->assertStringContainsString('Abonnement logiciel (Télécom) — 54.20€', $html);
-        $this->assertStringContainsString('Café gare — 12.00€', $html);
+        $this->assertStringContainsString('Abonnement logiciel (Télécom) — 54,20 €', $html);
+        $this->assertStringContainsString('Café gare — 12,00 €', $html);
         $this->assertStringNotContainsString('Café gare (', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
         $this->assertStringNotContainsString('Confidentiel', $html);
@@ -368,8 +368,8 @@ class BankExpenseReportMatchingTest extends TestCase
 
         $this->assertStringContainsString($this->expectedReportDropdownLabel($april, 150), $html);
         $this->assertStringContainsString($this->expectedReportDropdownLabel($march, 80), $html);
-        $this->assertStringContainsString('Note de frais Avril 2026 — 150.00€', $html);
-        $this->assertStringContainsString('Note de frais Mars 2026 — 80.00€', $html);
+        $this->assertStringContainsString('Note de frais Avril 2026 — 150,00 €', $html);
+        $this->assertStringContainsString('Note de frais Mars 2026 — 80,00 €', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
         $this->assertStringNotContainsString('Hôtel mission', $html);
     }
@@ -408,7 +408,7 @@ class BankExpenseReportMatchingTest extends TestCase
             ->getContent();
 
         $this->assertStringContainsString($this->expectedReportDropdownLabel($report, 150), $html);
-        $this->assertStringContainsString('Note de frais Avril 2026 — 150.00€', $html);
+        $this->assertStringContainsString('Note de frais Avril 2026 — 150,00 €', $html);
         $this->assertStringNotContainsString('Note de frais Avril 2026 (', $html);
         $this->assertStringNotContainsString('Péage autoroute', $html);
         $this->assertStringNotContainsString('Restaurant client', $html);
@@ -963,7 +963,7 @@ class BankExpenseReportMatchingTest extends TestCase
     {
         return __('messages.bank_match_expense_report', [
             'period' => $report->periodLabel(),
-        ]).' — '.number_format($amount, 2).'€';
+        ]).' — '.\App\Support\Money::format($amount);
     }
 
     private function expectedExpenseDropdownLabel(Expense $expense): string
@@ -973,6 +973,6 @@ class BankExpenseReportMatchingTest extends TestCase
             $label .= ' ('.$expense->category.')';
         }
 
-        return $label.' — '.number_format((float) $expense->amount, 2).'€';
+        return $label.' — '.\App\Support\Money::format($expense->amount);
     }
 }

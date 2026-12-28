@@ -313,7 +313,7 @@ class BankReconciliationService
     {
         if ($amount - $remaining > self::AMOUNT_TOLERANCE) {
             throw new RuntimeException(__('messages.bank_match_amount_exceeds_remaining', [
-                'amount' => number_format($remaining, 2, ',', ' '),
+                'amount' => \App\Support\Money::amount($remaining),
             ]));
         }
     }
