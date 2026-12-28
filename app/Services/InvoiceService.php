@@ -130,7 +130,13 @@ class InvoiceService
         $content = $pdf->Output('', 'S'); // 'S' retourne le flux binaire
 
         $path = $this->pdfPath($invoice);
-        Storage::put($path, $content);
+
+        // Le disque local est configuré 'throw' => false : un échec
+        // d'écriture retournerait false en silence. On le transforme en
+        // exception pour que l'appelant puisse annuler la création.
+        if (Storage::put($path, $content) === false) {
+            throw new \RuntimeException("Échec d'écriture du PDF facture : {$path}");
+        }
 
         return $path;
     }
