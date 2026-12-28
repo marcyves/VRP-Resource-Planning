@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class PlanningCollection extends Collection
 {
@@ -19,14 +19,14 @@ class PlanningCollection extends Collection
 
     public function countGroupOccurences()
     {
-        $list = $this->map(function(Group $group){
+        $list = $this->map(function (Group $group) {
             return $group->id;
         });
-       
+
         return Planning::whereIn('group_id', $list)
-        ->select(['group_id', count('id')])
-        ->groupBy('group_id')
-        ->get();
+            ->select(['group_id', count('id')])
+            ->groupBy('group_id')
+            ->get();
 
     }
 }

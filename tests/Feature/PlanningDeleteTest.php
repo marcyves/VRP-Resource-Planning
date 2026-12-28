@@ -43,8 +43,8 @@ class PlanningDeleteTest extends TestCase
         $group = Group::factory()->create(['company_id' => $user->company_id]);
 
         Planning::create([
-            'begin' => now()->format('Y-m-d') . ' 10:00:00',
-            'end' => now()->format('Y-m-d') . ' 12:00:00',
+            'begin' => now()->format('Y-m-d').' 10:00:00',
+            'end' => now()->format('Y-m-d').' 12:00:00',
             'location' => 'na',
             'group_id' => $group->id,
             'course_id' => $course->id,

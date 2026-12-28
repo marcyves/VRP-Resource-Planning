@@ -10,7 +10,6 @@ class GroupCourse extends Model
     use HasFactory;
 
     public $fillable = ['course_id', 'group_id'];
+
     protected $table = 'group_course';
-
-
 }

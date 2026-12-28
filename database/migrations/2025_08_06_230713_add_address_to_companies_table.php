@@ -38,7 +38,7 @@ return new class extends Migration
             $table->dropColumn('email');
             $table->dropColumn('website');
             $table->dropColumn('logo');
-            $table->dropColumn('description');  
+            $table->dropColumn('description');
         });
     }
 };

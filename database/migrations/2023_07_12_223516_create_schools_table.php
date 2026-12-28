@@ -16,8 +16,8 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->foreignIdFor(User::class)->constrained()
-            ->onUpdate('cascade')   
-            ->onDelete('restrict');
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
         });
     }
 

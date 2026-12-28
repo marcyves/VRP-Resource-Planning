@@ -1,11 +1,10 @@
 <?php
 
+use App\Models\Course;
+use App\Models\Group;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-
-use App\Models\Group;
-use App\Models\Course;
 
 return new class extends Migration
 {
@@ -17,11 +16,11 @@ return new class extends Migration
         Schema::create('group_course', function (Blueprint $table) {
             $table->id();
             $table->foreignIdFor(Group::class)->constrained()
-            ->onUpdate('cascade')   
-            ->onDelete('restrict');
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
             $table->foreignIdFor(Course::class)->constrained()
-            ->onUpdate('cascade')   
-            ->onDelete('restrict');
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
 
             $table->timestamps();
         });

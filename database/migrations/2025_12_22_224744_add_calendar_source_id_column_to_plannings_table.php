@@ -25,7 +25,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('plannings', function (Blueprint $table) {
-            $table->dropForeign('plannings_calendar_source_id_foreign');            
+            $table->dropForeign('plannings_calendar_source_id_foreign');
             $table->dropColumn('calendar_source_id');
         });
     }

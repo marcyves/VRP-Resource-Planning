@@ -13,13 +13,13 @@ class CalendarController extends Controller
         $this->calendarService = $calendarService;
     }
 
-    public function readICSFile(String $file)
+    public function readICSFile(string $file)
     {
 
         try {
             // On ajoute l'extension si elle manque
-            $fileName = str_ends_with($file, '.ics') ? $file : $file . ".ics";
-            
+            $fileName = str_ends_with($file, '.ics') ? $file : $file.'.ics';
+
             $events = $this->calendarService->parseIcsFile($fileName);
 
             return response()->json($events);
@@ -63,7 +63,7 @@ class CalendarController extends Controller
                 'end' =>  date('Y-m-d H:i:s', strtotime($event->dtend)) ?? 'No End Date'
             ];
 
-            
+
         }
 
         // Return the parsed events as JSON

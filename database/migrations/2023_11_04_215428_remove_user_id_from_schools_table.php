@@ -25,9 +25,9 @@ return new class extends Migration
     {
         Schema::table('schools', function (Blueprint $table) {
             $table->foreignIdFor(User::class);
-//            ->constrained()
-//            ->onUpdate('cascade')   
-//            ->onDelete('restrict');
+            //            ->constrained()
+            //            ->onUpdate('cascade')
+            //            ->onDelete('restrict');
         });
     }
 };

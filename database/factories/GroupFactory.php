@@ -18,7 +18,7 @@ class GroupFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => 'Group: '.rand(1,10),
+            'name' => 'Group: '.rand(1, 10),
             'company_id' => Company::factory(),
             'short_name' => 'GRP',
             'size' => 15,

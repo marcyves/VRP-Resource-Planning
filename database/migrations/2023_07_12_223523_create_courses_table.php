@@ -16,8 +16,8 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->foreignIdFor(School::class)->constrained()
-            ->onUpdate('cascade')   
-            ->onDelete('restrict');
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
             $table->integer('sessions');
             $table->float('session_length');
             $table->string('year');

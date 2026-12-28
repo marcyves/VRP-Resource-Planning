@@ -24,7 +24,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('calendar_sources', function (Blueprint $table) {
-            $table->string('filename')->nullable()->change();            
+            $table->string('filename')->nullable()->change();
             $table->dropColumn('url');
         });
     }

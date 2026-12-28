@@ -8,12 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CalendarSource extends Model
 {
-
     protected $fillable = [
         'school_id',
         'filename',
         'storage_path',
-        'url'
+        'url',
     ];
 
     /**
