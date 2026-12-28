@@ -61,6 +61,12 @@
 
 .school-section-header-row .form-hint {
     margin-bottom: 1rem;
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--rounded-xl);
+    background: var(--surface-container-lowest);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-secondary);
 }
 
 /* Schools list grid — compact cards, stay inside section */

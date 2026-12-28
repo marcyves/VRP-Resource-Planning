@@ -383,6 +383,31 @@ a.planning-toolbar__summary {
     margin: 0;
 }
 
+/* Déjà / Reste / Total values sit in boxes, never bare on the page background */
+.billing-prepare-month,
+.billing-prepare-card .school-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-3);
+}
+
+.billing-prepare-month .school-stat,
+.billing-prepare-card .school-stat {
+    height: 100%;
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--rounded-xl);
+    background: var(--surface-container-lowest);
+    box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 640px) {
+    .billing-prepare-month,
+    .billing-prepare-card .school-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
 .billing-prepare-card .btn {
     margin-top: auto;
     align-self: flex-start;

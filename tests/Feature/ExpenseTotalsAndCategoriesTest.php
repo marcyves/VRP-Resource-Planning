@@ -320,8 +320,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
             ->get(route('treasury.expenses.index'))
             ->assertOk()
             ->assertSee(__('messages.standalone_expenses'), false)
-            ->assertSee(__('messages.expense_create_standalone'), false)
-            ->assertSee(route('treasury.expenses.create', ['standalone' => 1]), false)
+            ->assertDontSee(__('messages.expense_create_standalone'), false)
             ->assertSee('Abonnement', false);
 
         $html = $this->actingAs($admin)

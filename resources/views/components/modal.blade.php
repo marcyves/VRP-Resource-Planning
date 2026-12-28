@@ -47,8 +47,7 @@ $maxWidth = [
     x-show="show"
     x-cloak
     class="modal-overlay"
-    style="display: none;"
-    x-bind:style="show ? 'display: flex' : 'display: none'">
+    style="display: none;">
     <div
         x-show="show"
         class="modal-backdrop transform"
