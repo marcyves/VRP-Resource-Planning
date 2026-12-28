@@ -1,34 +1,22 @@
 <x-marketing-layout>
-    <section class="marketing-hero" aria-labelledby="landing-title">
-        <div class="marketing-hero__content">
+    <div class="landing-v2">
+    <section class="marketing-hero landing-hero" aria-labelledby="landing-title">
+        <div class="marketing-hero__content landing-hero__content">
+            <p class="landing-hero__kicker">{{ __('messages.landing_eyebrow') }}</p>
             <h1 id="landing-title" class="marketing-hero__title">{{ __('messages.landing_title') }}</h1>
             <p class="marketing-hero__lead">{{ __('messages.landing_lead') }}</p>
-
-            <p class="marketing-hero__trust">{{ __('messages.landing_trust_line') }}</p>
 
             <div class="marketing-hero__actions">
                 <a href="{{ route('account-request.create') }}" class="btn btn-primary marketing-hero__cta" data-landing-cta="register">
                     {{ __('messages.landing_trial_cta') }}
                 </a>
-                <a href="{{ route('login') }}" class="btn btn-secondary marketing-hero__cta" data-landing-cta="login">
-                    {{ __('messages.login') }}
-                </a>
-                <a href="{{ route('marketing.product') }}" class="btn btn-secondary marketing-hero__cta">
-                    {{ __('messages.landing_discover_features') }}
-                </a>
             </div>
+
+            <p class="marketing-hero__trust">{{ __('messages.landing_trust_line') }}</p>
         </div>
 
-        <div class="marketing-hero__visual" aria-hidden="true">
-            <img
-                src="{{ asset('images/VRP-login.jpg') }}"
-                alt=""
-                width="520"
-                height="360"
-                class="marketing-hero__image"
-                decoding="async"
-                fetchpriority="high"
-            >
+        <div class="marketing-hero__visual landing-hero__visual">
+            @include('marketing.partials.hero-product')
         </div>
     </section>
 
@@ -96,12 +84,13 @@
 
         <p class="marketing-section-follow">
             <a href="{{ route('marketing.product') }}" class="marketing-text-link">{{ __('messages.landing_features_more') }}</a>
+            · <a href="{{ route('marketing.product') }}" class="marketing-text-link">{{ __('messages.landing_discover_features') }}</a>
         </p>
     </section>
 
-    <section class="marketing-sectors" aria-labelledby="sectors-title">
+    <section class="marketing-personas" aria-labelledby="personas-title">
         <header class="marketing-section-header">
-            <h2 id="sectors-title">{{ __('messages.landing_sectors_title') }}</h2>
+            <h2 id="personas-title">{{ __('messages.landing_sectors_title') }}</h2>
             <p>{{ __('messages.landing_sectors_lead') }}</p>
         </header>
 
@@ -110,15 +99,13 @@
             <li>{{ __('messages.landing_sector_consulting') }}</li>
             <li>{{ __('messages.landing_sector_medical') }}</li>
         </ul>
-    </section>
 
-    <section class="marketing-personas" aria-labelledby="personas-title">
-        <header class="marketing-section-header">
-            <h2 id="personas-title">{{ __('messages.landing_personas_title') }}</h2>
+        <header class="marketing-section-header landing-personas__header">
+            <h3>{{ __('messages.landing_personas_title') }}</h3>
             <p>{{ __('messages.landing_personas_lead') }}</p>
         </header>
 
-        <ul class="marketing-personas__grid">
+        <ul class="marketing-personas__grid landing-personas__grid">
             @foreach ([
                 ['icon' => 'school', 'title' => 'landing_persona_trainer_title', 'text' => 'landing_persona_trainer_text'],
                 ['icon' => 'person', 'title' => 'landing_persona_consultant_title', 'text' => 'landing_persona_consultant_text'],
@@ -135,17 +122,54 @@
         </ul>
     </section>
 
-    <section id="tarifs" class="marketing-pricing" aria-labelledby="pricing-title">
-        <header class="marketing-section-header">
+    <section id="tarifs" class="marketing-pricing landing-pricing" aria-labelledby="pricing-title">
+        <div class="landing-price">
             <h2 id="pricing-title">{{ __('messages.landing_pricing_title') }}</h2>
-            <p>{{ __('messages.landing_pricing_lead') }}</p>
+            <p class="landing-price__amount">
+                {{ __('messages.landing_pricing_monthly_price') }}<span> {{ __('messages.landing_pricing_monthly_label') }}</span>
+            </p>
+            <p class="landing-price__lead">{{ __('messages.landing_pricing_lead') }}</p>
+            <ul class="landing-price__included">
+                @foreach ([
+                    'landing_pricing_included_modules',
+                    'landing_pricing_included_workspace',
+                    'landing_pricing_included_support',
+                    'landing_pricing_included_users',
+                    'landing_pricing_included_locales',
+                ] as $item)
+                    <li>{{ __('messages.' . $item) }}</li>
+                @endforeach
+            </ul>
+            <a href="{{ route('account-request.create') }}" class="btn btn-primary landing-price__cta" data-landing-cta="register">
+                {{ __('messages.landing_pricing_cta') }}
+            </a>
+            <p class="landing-price__more">
+                <a href="{{ route('marketing.pricing') }}" data-landing-cta="pricing">{{ __('messages.landing_pricing_more') }}</a>
+            </p>
+        </div>
+    </section>
+
+    <section class="marketing-faq" aria-labelledby="faq-title">
+        <header class="marketing-section-header">
+            <h2 id="faq-title">{{ __('messages.landing_faq_title') }}</h2>
+            <p>{{ __('messages.landing_faq_lead') }}</p>
         </header>
 
-        @include('marketing.partials.pricing-offer')
-
-        <p class="marketing-section-follow">
-            <a href="{{ route('marketing.pricing') }}" class="marketing-text-link" data-landing-cta="pricing">{{ __('messages.landing_pricing_more') }}</a>
-        </p>
+        <div class="marketing-faq__list">
+            @foreach ([
+                ['q' => 'landing_faq_start_q', 'a' => 'landing_faq_start_a'],
+                ['q' => 'landing_faq_trial_q', 'a' => 'landing_faq_trial_a'],
+                ['q' => 'landing_faq_included_q', 'a' => 'landing_faq_included_a'],
+                ['q' => 'landing_faq_users_q', 'a' => 'landing_faq_users_a'],
+                ['q' => 'landing_faq_cancel_q', 'a' => 'landing_faq_cancel_a'],
+                ['q' => 'landing_faq_data_q', 'a' => 'landing_faq_data_a'],
+            ] as $item)
+                <details class="marketing-faq__item">
+                    <summary>{{ __('messages.' . $item['q']) }}</summary>
+                    <p>{{ __('messages.' . $item['a']) }}</p>
+                </details>
+            @endforeach
+        </div>
     </section>
 
     <section id="a-propos" class="marketing-about" aria-labelledby="about-title">
@@ -159,4 +183,5 @@
     </section>
 
     @include('marketing.partials.cta-band')
+    </div>
 </x-marketing-layout>
