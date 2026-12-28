@@ -18,12 +18,13 @@ Mode is **per school** (`schools.context`), not company-wide — global screens 
 
 | Panel | Query | Content |
 |-------|-------|---------|
-| Courses / activities | `courses` (default) | Course table + billing block |
+| Courses / activities | `courses` (default) | Course table. Billing is not on this panel |
+| Billing | `billing` | Session tables and invoice actions (`school-billing-section`). `?focus=billing` selects this panel |
 | Groups / students | `groups` | Linked active/inactive groups (occurrences for all years) |
-| Details | `details` | Address / school metadata (`address` alias redirects here) |
+| Details | `details` | Address and legal ids (`address` alias redirects here). School delete is the danger zone on this panel, Edit mode only. A school that still has courses flashes `school_delete_has_courses` and stays |
 | Documents | `documents` | School documents (PDF/DOC/DOCX, max 4 MB — see [school creation](school-creation-workflow.md#school-documents)) |
 
-`?focus=billing` forces the courses panel (billing lives there). After edit, redirect lands on `?panel=details`.
+A summary band sits above every panel: past unbilled sessions, unpaid invoices for this school (any year), and the next session. Figures: [billing per school](v2-billing-per-school.md#summary-band). After edit, redirect lands on `?panel=details`.
 
 ## Where it applies
 

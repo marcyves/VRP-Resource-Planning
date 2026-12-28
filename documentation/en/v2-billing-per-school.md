@@ -95,7 +95,17 @@ Initialization: `billing_year` defaults to current year if missing (`Tools::getB
 | `school/{school}/billing/jump-unbilled` | Jump to latest earlier month with unbilled sessions |
 | `school/{school}/billing/set-bill` | Attach invoice to month's sessions |
 
-Legacy: `/billing*` redirects to `school.show#billing` when a school is in session.
+Legacy: `/billing*` redirects to `school.show?panel=billing` when a school is in session (`BillingController::redirectToSchoolBilling`). With no school in session it goes to the school list.
+
+## Summary band
+
+`school-summary-band` is rendered on every school panel, above the tab content (`SchoolController::schoolSummary`).
+
+| Figure | Rule |
+|--------|------|
+| Unbilled | Sessions with `begin <= now` and an empty `invoice_id`. HT is the sum of `planningGain`. TTC is `amountTtcFromHt` of that sum (one conversion, not a sum of rounded line TTC). Link: `?panel=billing` |
+| Outstanding | Every unpaid invoice of this school, any issue year (`paid_at` null). HT and TTC use `amountHt()` / `amountTtc()` (bonus included). Link: invoice list with `school_id` and `payment=unpaid`. This is not the Summary “to collect” card, which keeps only invoices issued this year |
+| Next session | First planning with `begin > now`, or an em dash |
 
 ## Amount calculation
 
@@ -131,7 +141,7 @@ Edit mode only. Each course header is one row: course name, billing date, and th
 
 Preview lines come from `Tools::getInvoiceDetails(..., $courseId)`. `Planning::getPlanningBySchoolAndDate` filters `plannings.course_id` only when a course is set. On save, `InvoiceService::linkPlanningToInvoice` writes `company bill prefix + invoice id` onto **every** session in that window, including sessions that already had a number. The school screen hides **Invoice entire month** once any session is billed, so a mixed month cannot be restamped in one shot. **Invoice** on a course that is only partly billed still restamps every session of that course for the month. A Treasury create that posts a `course_id` does the same. `BillingController::setBill` overwrites the same way; the assign form is shown only when the month is fully unbilled and it does not send `course_id`.
 
-From school billing, scope is a hidden `course_id`. The hint shows the course name or **Entire month**. Description defaults to the course name. `from_school_billing` redirects to `school.show#billing`.
+From school billing, scope is a hidden `course_id`. The hint shows the course name or **Entire month**. Description defaults to the course name. `from_school_billing` redirects to `school.show` with the fragment `#billing`. That fragment does not select the tab. The tab is `?panel=billing` (or `?focus=billing`). The `#billing` anchor exists only when the billing panel is already the one rendered.
 
 Outside school billing, create shows a **Scope** select (`invoice_scope`): empty = entire month, otherwise every course of the school (`$school->courses()`, name order, **including archived** — not `SchoolCourseOptions`). The select does not reload the preview. The preview follows the GET `course_id`; `store` links whatever `course_id` is posted. Re-open create with the intended query to change the lines.
 
@@ -151,6 +161,10 @@ VAT on invoices is fixed: `Tools::VAT_MULTIPLIER` is **1.2** (`Tools::vatRateLab
 `course_id` is still saved when one was posted.
 
 An HT of **0**, an empty form, or a negative result is rejected (`amount_ht` error `invoice_amount_must_be_positive`). No invoice row is created. `invoiceHtFromForm(0, 120)` still yields 100, because a non-positive HT falls through to a positive TTC.
+
+### Create is atomic
+
+`store` runs the invoice insert, the PDF write, and `linkPlanningToInvoice` inside one `DB::transaction`. The file `invoices/{bill_prefix}{id}.pdf` is not part of that transaction. The flag `pdfWritten` is set immediately before `InvoiceService::saveToDisk`, so a partial write is included. If anything throws after that flag, and the file did not already exist, the catch deletes it. A file that was already on disk (an orphan from an older failure, for example) is left in place. The insert rolls back with the transaction, so a failed save does not leave a numbered invoice without a PDF and does not consume the number. The user sees `invoice_save_error` and stays on the form. A duplicate id fails the same way: the PDF that already belongs to that number is not deleted.
 
 The footer (`InvoiceGenerator::drawInvoiceDetailsTable`) does not sum the lines. **Total HT** is `Invoice::amountHt()`, **Total TVA 20%** is `amountTtc() − amountHt()`, **Total TTC** is `amountTtc()`. Those two methods add the off-course bonus when `bonus_amount` is positive. `amountStoredAsHt()` compares `invoices.amount` only (bonus excluded) with the linked planning HT within 0.02, so a current on-demand row (no matching planning total) is read back as TTC.
 
@@ -190,7 +204,7 @@ On edit, clearing the bonus amount stores `null`. If the invoice no longer has l
 | Last invoice, paid | Refused | `invoice_paid_locked` |
 | Older invoice, paid or unpaid | Refused | `invoice_series_locked` (“Only the latest invoice in the numbering series…”) |
 
-`edit`, `update`, and `destroy` redirect to the invoice list with that danger flash. The list greys the edit and delete icons and keeps the tooltip. Payment toggle and e-invoice submit are not part of this lock. Deleting the latest invoice frees that number: the next create reuses it, and the previous invoice becomes last.
+`edit`, `update`, and `destroy` redirect to the invoice list with that danger flash. The list greys the edit and delete icons and keeps the tooltip. Payment toggle and e-invoice submit are not part of this lock. The toggle is `POST /invoice/payed/{invoice_id}` (`invoice.payed`) only; GET is 405. Another company’s id is 404. Deleting the latest invoice frees that number: the next create reuses it, and the previous invoice becomes last.
 
 Readers stay **403**. Another company's invoice stays **403**.
 

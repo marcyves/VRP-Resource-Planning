@@ -20,15 +20,53 @@ L'inscription publique est désactivée par défaut et ne provisionne pas d'entr
 | Acteur | Données requises | Zone autorisée | Comportement frontière |
 |--------|------------------|----------------|------------------------|
 | Super admin | `status_id` résout vers `super admin`, `company_id = null` | `/super-admin/companies` | Les routes tenant redirigent vers la liste des entreprises |
-| Admin tenant | `company_id` renseigné, rôle `admin` | `/home`, modules métier, `/admin/login-stats` | `/super-admin/*` renvoie 403 ; les stats de connexion sont limitées à l'entreprise |
-| Éditeur/lecteur tenant | `company_id` renseigné, rôle `éditeur` ou `rédacteur` | `/home` et modules métier | `/admin/login-stats` et `/super-admin/*` renvoient 403 |
+| Admin tenant | `company_id` renseigné, rôle `Status::ADMIN` | `/home`, modules métier, `/admin/login-stats` | `/super-admin/*` renvoie 403 ; les stats de connexion sont limitées à l'entreprise |
+| Éditeur tenant | `company_id` renseigné, rôle `Status::EDITOR` | `/home` et modules métier, y compris les écritures | `/admin/login-stats` et `/super-admin/*` renvoient 403. Le mode Parcourir masque les boutons ; les endpoints d'écriture répondent quand même |
+| Lecteur tenant | `company_id` renseigné, rôle `Status::READER` | GET de `/home` et des modules métier, plus les POST de navigation et de profil listés plus bas | Toute autre requête mutante renvoie 403 |
 | Utilisateur connecté sans entreprise | Pas super admin et pas de `company_id` | Aucune | Le middleware tenant renvoie 403 |
 
 Les frontières de routes sont dans `routes/web.php` :
 
 - `/super-admin/*` utilise `auth` et l'alias middleware `superadmin` ;
-- les routes métier utilisent `auth`, `tenant` et `SetTerminologyLocale` ;
+- `/home` et `/dashboard` utilisent `auth`, `verified`, `tenant` et `SetTerminologyLocale` (GET seulement) ;
+- les autres routes métier utilisent `auth`, `tenant`, `tenant.writer` et `SetTerminologyLocale` ;
 - après login, la redirection passe par `User::homePath()`.
+
+## Rôle lecteur
+
+La bascule Éditer/Parcourir n'est pas une frontière d'autorisation. `User::getMode()` renvoie `Browse` pour quiconque n'est ni admin ni éditeur, et les vues masquent alors les contrôles d'écriture. `EnsureTenantWriter` (alias `tenant.writer`) refuse l'écriture.
+
+| Requête | Lecteur | Éditeur, y compris en mode Parcourir |
+|---------|---------|--------------------------------------|
+| Méthode sûre (GET, HEAD, OPTIONS) | Autorisée | Autorisée |
+| POST, PUT, PATCH, DELETE sur une route métier | 403 | Autorisée |
+| Routes de navigation et de profil de la liste blanche | Autorisées | Autorisées |
+
+La liste blanche : `date.select`, `school.semester`, `school.year`, `planning.period`, `planning.selectSchool`, `planning.selectCourse`, `invoice.selectSchool`, `profile.update`, `profile.destroy`, `profile.switch`.
+
+`profile.switch` peut enregistrer `users.mode = Edit` pour un lecteur. Le `getMode()` suivant renvoie quand même Browse, et les écritures métier restent en 403. Un éditeur passé en Parcourir peut encore appeler ces endpoints directement.
+
+`ProfileUpdateRequest` n'accepte ni `status_id` ni `company_id`. `ProfileController::update` ne remplit que les champs validés : enregistrer le profil ne change ni le rôle ni l'entreprise. Les rôles s'attribuent depuis la fiche entreprise du super admin.
+
+`GET /admin/login-stats` est dans le groupe `tenant.writer`, mais `LoginStatisticsController` renvoie 403 tant que `User::isAdmin()` est faux.
+
+## Accès inter-entreprises
+
+Deviner l'id d'une autre entreprise n'ouvre pas l'enregistrement. La plupart de ces contrôles renvoient **404**, sans confirmer l'id.
+
+| Surface | Autre entreprise |
+|---------|------------------|
+| Show, édition, mise à jour, suppression d'école | 404 |
+| Édition, mise à jour, duplication, suppression de planning. Mise à jour qui poste le cours ou le groupe d'une autre entreprise | 404 |
+| Show, suppression et upload de document (`document.store`) | 404 |
+| Historique calendrier | Ligne absente. Réimport et suppression : 404 |
+| Téléchargement de facture et `POST invoice.payed` | 404. `GET /invoice/payed/{id}` n'est pas routé (405) |
+| Édition, mise à jour, suppression de facture | 403 après le route-model binding (`authorizeInvoice`) |
+| Id de cours ou de groupe dans un mapping calendrier | Retiré par `tenantMappings` ; l'import continue sans cette cible |
+
+Les nouveaux fichiers d'école sont sur le disque privé `local`. Une URL ICS distante doit passer `SafeRemoteUrl` avant d'être téléchargée. Détail : [documents d'école](parcours-creation-ecole.md#documents-de-lécole), [URL ICS distantes](import-calendrier.md#url-ics-distantes).
+
+Couverture : `tests/Feature/TenantIsolationTest.php`.
 
 ## Runbook de démarrage
 
@@ -84,7 +122,7 @@ La plupart des données métier sont atteintes via le `company_id` de l'utilisat
 - Les cours sont filtrés via leur école. La création et la modification de cours exigent aussi un `program_id` appartenant à l'entreprise courante.
 - La terminologie vient de `companies.terminology_profile` ; la variable `TERMINOLOGY_PROFILE` sert seulement de repli quand aucune entreprise n'est chargée.
 
-Pour ajouter une fonctionnalité tenant, suivre le même modèle : route protégée par le middleware `tenant` et requêtes filtrées sur l'entreprise de l'utilisateur courant.
+Pour ajouter une fonctionnalité tenant, suivre le même modèle : route protégée par `tenant` et `tenant.writer`, requêtes filtrées sur l'entreprise de l'utilisateur courant. Un enregistrement étranger absent doit répondre 404, pas afficher les données d'un autre tenant.
 
 ## Suppression d'entreprise
 
@@ -135,6 +173,9 @@ Couverture : `tests/Feature/LandingPageTest.php`.
 | POST `/demande-acces` en 429 | Limiteur `5,1` sur `account-request.store` |
 | Un utilisateur connecté voit encore `/` | `WelcomeController::index` doit rediriger vers `User::homePath()` ; vérifier la session |
 | Un utilisateur connecté ouvre `/tarifs` (et les autres routes marketing) | Attendu. Seul `GET /` redirige |
+| Un POST lecteur renvoie 403 alors que des boutons étaient visibles | `status_id` vaut `Status::READER`. Éditer/Parcourir n'accorde pas les écritures |
+| Un éditeur en Parcourir modifie quand même les données par requête directe | Attendu. `tenant.writer` autorise `isAdmin()` et `isEditor()` |
+| Un `status_id` posté sur le profil n'a aucun effet | Le champ est absent de `ProfileUpdateRequest` |
 
 ## Fichiers clés
 
@@ -143,6 +184,8 @@ Couverture : `tests/Feature/LandingPageTest.php`.
 | `app/Console/Commands/CreateSuperAdminCommand.php` | Commande de bootstrap |
 | `app/Http/Middleware/EnsureSuperAdmin.php` | Protection des routes plateforme |
 | `app/Http/Middleware/EnsureTenantUser.php` | Garde les routes métier dans le périmètre entreprise |
+| `app/Http/Middleware/EnsureTenantWriter.php` | 403 sur les écritures hors éditeur, avec liste blanche navigation/profil |
+| `app/Support/SafeRemoteUrl.php` | Contrôle SSRF des URL ICS distantes |
 | `app/Http/Controllers/SuperAdmin/CompanyController.php` | Liste, création, modification et suppression entreprise |
 | `app/Http/Controllers/SuperAdmin/CompanyUserController.php` | Ajout d'utilisateurs tenant |
 | `app/Http/Controllers/AccountRequestController.php` | Mail invité `/demande-acces` |
@@ -157,10 +200,12 @@ Couverture : `tests/Feature/LandingPageTest.php`.
 | `tests/Feature/SuperAdmin/*` | Couverture routes plateforme et provisioning |
 | `tests/Feature/LandingPageTest.php` | Accueil + demande de compte |
 | `tests/Feature/ProgramCompanyScopeTest.php` | Isolation tenant des programmes |
+| `tests/Feature/TenantIsolationTest.php` | 404 inter-entreprises, 403 lecteur, verrou de rôle sur le profil, `SafeRemoteUrl` |
 
 ## Pièges fréquents
 
 - Garder `VRP_ALLOW_REGISTRATION=false` sur les déploiements multi-tenant pilotés. L'inscription publique crée un utilisateur sans contexte tenant ; le middleware métier exige `company_id` pour accéder aux modules classiques.
+- Ne pas traiter Éditer/Parcourir comme une autorisation. Un lecteur est `Status::READER` ; le contrôle serveur est `tenant.writer`. Masquer un bouton ne suffit pas.
 - Ne pas traiter `/demande-acces` comme une inscription. Cela envoie seulement un mail aux opérateurs.
 - Ne pas rattacher de données métier à un super admin. Le compte plateforme a volontairement `company_id = null`.
 - Choisir les préfixes facture avec soin. Ils sont uniques, mis en majuscules et utilisés pour associer d'anciens identifiants facture de planning.
@@ -174,7 +219,7 @@ Les événements `Login`, `Failed` et `Lockout` sont enregistrés dans `login_ev
 |--------|-------|-----------|
 | Super admin | `/super-admin/login-stats` | Tous les événements, y compris les échecs sans entreprise |
 | Admin d'entreprise | `/admin/login-stats` | Événements de son `company_id` (succès et échecs rattachés à ses utilisateurs) |
-| Éditeur / rédacteur | — | 403 |
+| Éditeur / lecteur | — | 403 |
 
 Géolocalisation : fichier local GeoLite2-City si présent, sinon HTTP sans clé (`ipwho.is`) avec timeout court et cache. Une absence de géoloc n'empêche jamais la connexion. Voir [Configuration](configuration.md).
 

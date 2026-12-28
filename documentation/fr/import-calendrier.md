@@ -22,7 +22,7 @@ Page Agenda → bouton secondaire **Importer un calendrier** (`calendar.index`).
 | `POST /admin/calendars/reimport/{source}` | `calendar.reimport` | Relance avec les mappings stockés (champ summary) |
 | `DELETE /admin/calendars/delete/{source}` | `calendar.destroy` | Supprime la ligne `calendar_sources` |
 
-Middleware `auth` + `tenant`. Boutons **Réimporter** / **Supprimer** uniquement en mode **Édition**.
+Middleware `auth`, `tenant` et `tenant.writer`. Un lecteur ouvre la page ; upload, import, réimport et suppression renvoient 403. Les boutons **Réimporter** / **Supprimer** ne s’affichent qu’en mode **Édition**, que les lecteurs n’atteignent pas (`User::getMode()` force Browse).
 
 ```text
 Agenda → Importer un calendrier
@@ -83,9 +83,22 @@ Parseur : `u01jmg3/ics-parser` (`ICal`), fuseau **Europe/Paris**, `defaultSpan` 
 - **Réimporter après un mapping cours** (le morph stocké privilégie le cours) ignore en pratique tous les événements, faute de `group_id`. Le réimport n’est fiable que si le morph stocké est un **groupe** (le premier cours lié est alors déduit).
 - Passer le **champ ICS** sur description/location alors que les lignes de mapping viennent des **SUMMARY** fait rater les clés → tout est ignoré.
 - La validation d’upload laisse `ics_file` et `ics_url` `nullable`. Toujours en fournir un.
-- Destroy supprime la ligne `calendar_sources`. Il tente `Storage::delete('calendars/'.$filename)`, qui n’est pas le `storage_path` haché écrit à l’upload : le fichier sous `storage/app/calendars/` reste souvent. Les sessions restent (pas de `calendar_source_id` stocké).
-- L’URL distante est récupérée côté serveur ; l’hôte doit être joignable (aucun header d’auth dans le code).
-- `CalendarSource::latest()` dans `index` n’est pas filtré par `company_id` : l’historique est global à la base.
+- Destroy supprime la ligne `calendar_sources` et, si `storage_path` est renseigné et que le fichier existe, ce fichier. Le flash de succès dit que les sessions associées ont été supprimées. Ce n’est pas le cas : `Planning::$fillable` omet `calendar_source_id`, les lignes importées ne sont pas liées, et `destroy` ne supprime pas `plannings`.
+- L’historique est limité à l’entreprise courante : `index` ne garde que les sources dont l’école a ce `company_id`. L’upload exige ce `school_id`. `import` charge la source via `companySource` (404 sinon). `reimport` et `destroy` renvoient 404 pour une autre entreprise (`authorizeSource`). Un id de cours ou de groupe d’une autre entreprise est retiré par `tenantMappings` ; l’import continue sans cette cible.
+
+## URL ICS distantes
+
+`ics_url` est optionnel. S’il est présent, ce doit être une URL acceptée par `SafeRemoteUrl::isSafe`, sinon la validation échoue avec `validation.url`.
+
+| Règle | Détail |
+|-------|--------|
+| Schéma | `http` ou `https` seulement |
+| Port | Port par défaut uniquement : 80 ou 443. Tout autre port échoue |
+| Identifiants | Un utilisateur ou un mot de passe dans l’URL échoue |
+| Hôte | `localhost`, `*.localhost` et `*.local` échouent |
+| Adresses | Chaque adresse A et AAAA résolue doit être une IP publique (`FILTER_FLAG_NO_PRIV_RANGE` et `FILTER_FLAG_NO_RES_RANGE`). `127.0.0.1`, les plages LAN privées et `169.254.169.254` échouent. Un hôte non résolu échoue |
+
+Le contrôle a lieu à l’upload. Un changement DNS entre ce contrôle et le téléchargement ultérieur reste possible : le téléchargeur n’épingle pas l’adresse qu’il vient de résoudre. Aucun en-tête `Authorization` n’est envoyé. L’hôte doit être joignable depuis l’application.
 
 ## Architecture
 
@@ -94,6 +107,7 @@ Parseur : `u01jmg3/ics-parser` (`ICal`), fuseau **Europe/Paris**, `defaultSpan` 
 | Routes | `routes/web.php` préfixe `admin/calendars` |
 | Contrôleur | `app/Http/Controllers/CalendarFileController.php` |
 | Parseur / import | `app/Services/CalendarService.php` |
+| Garde URL distante | `app/Support/SafeRemoteUrl.php` |
 | Matcher inutilisé | `app/Services/CalendarMatcher.php` |
 | Modèles | `CalendarSource`, `CalendarMapping` (morph vers `Course` ou `Group`) |
 | Vues | `resources/views/calendar/manage.blade.php`, `mapping.blade.php` |

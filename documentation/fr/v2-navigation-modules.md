@@ -7,7 +7,7 @@
 | Élément | Fichiers | Rôle |
 |---------|----------|------|
 | Sidebar | `resources/views/layouts/navigation.blade.php`, `resources/js/sidebar.js`, `resources/css/shell.css`, `navigation.css` | Menu principal, mode compact, logo, déconnexion |
-| Topbar | `resources/views/layouts/topbar.blade.php` | Titre de page, thème, bascule Edit/Browse devant le nom (lien direct vers le profil) |
+| Topbar | `resources/views/layouts/topbar.blade.php` | Titre de page, thème, bascule Éditer/Parcourir devant le nom (lien direct vers le profil). La bascule ne fait que masquer les contrôles. Les lecteurs sont bloqués par `tenant.writer` — [administration plateforme](administration-plateforme.md#rôle-lecteur) |
 | Layout | `resources/views/layouts/app.blade.php` | Grille sidebar + contenu |
 
 ### Menu latéral (ordre — utilisateur entreprise)

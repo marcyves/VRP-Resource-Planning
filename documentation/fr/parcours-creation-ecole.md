@@ -84,10 +84,10 @@ Sur `school.show?panel=documents` (mode Édition) :
 | Route | `POST /school/{school_id}/document` (`document.store`) |
 | Champs | `description` obligatoire ; `year` ; fichier `document` |
 | Types | PDF, DOC, DOCX — max **4096 Ko** (`DocumentController@store`) |
-| Stockage | `storage/app/public/data_store/{timestamp}_{nomOriginal}` — nécessite `php artisan storage:link` |
-| Liste / suppression | `documents-school-table` ; suppression Alpine `documentDelete` → `documents.destroy` |
+| Stockage | Disque privé `local` : `storage/app/data_store/{uuid}.{ext}`. Le nom d’origine n’est pas conservé. `show` sert le fichier via le contrôleur (disque local d’abord, puis `public` pour les anciens fichiers au même chemin relatif). `storage:link` n’est pas requis pour les nouveaux fichiers. Le document ou l’école d’une autre entreprise répond 404 |
+| Liste / suppression | `documents-school-table` ; suppression Alpine `documentDelete` → `documents.destroy`, qui efface le fichier sur les deux disques |
 
-`DocumentController::edit` est vide ; le bouton modifier du tableau n’a pas d’implémentation.
+`DocumentController::edit` vérifie l’entreprise, puis redirige en arrière. Il n’y a toujours pas d’écran d’édition.
 
 ## Règle « groupes distincts »
 

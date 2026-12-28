@@ -31,7 +31,7 @@ Entreprise (company)
 
 ## Points importants
 
-- Un **programme** appartient à l’**entreprise** (`programs.company_id`, `Program::forCurrentCompany()`). Il est réutilisable entre les écoles de **cette** entreprise, pas entre tenants. Les listes affichent `short_description` (nullable, max 80) s’il est renseigné, sinon `name` (`Program::listLabel()`).
+- Un **programme** appartient à l’**entreprise** (`programs.company_id`, `Program::forCurrentCompany()`). Il est réutilisable entre les écoles de **cette** entreprise, pas entre tenants. Les listes affichent `short_description` (nullable, max 80) s’il est renseigné, sinon `name` (`Program::listLabel()`). Supprimer un programme qui a encore des cours heurte la clé étrangère (`23000`). `ProgramController::destroy` affiche `program_delete_in_use` et renvoie à la liste. Il ne répond pas 500.
 - **`schools.code`** est optionnel. S’il est saisi, il doit être unique **dans l’entreprise** (validation applicative à la création/édition — pas d’index unique en base). Voir [Parcours de création](parcours-creation-ecole.md#code-école-optionnel-unique-par-entreprise).
 - Un **groupe** appartient à l’**entreprise** ; le lien au cours passe par **`group_course`** (un groupe peut être rattaché à plusieurs cours via « lier »).
 - **`groups.active`** masque un groupe du planning sans supprimer ses liens ni son historique.

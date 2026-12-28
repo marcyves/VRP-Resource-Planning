@@ -95,7 +95,17 @@ Initialisation : `billing_year` = année courante si absent (`Tools::getBillingY
 | `school/{school}/billing/jump-unbilled` | Sauter au dernier mois antérieur avec sessions non facturées |
 | `school/{school}/billing/set-bill` | Rattacher une facture aux sessions du mois |
 
-Legacy : `/billing*` redirige vers `school.show#billing` si une école est en session.
+Legacy : `/billing*` redirige vers `school.show?panel=billing` si une école est en session (`BillingController::redirectToSchoolBilling`). Sans école en session, la redirection va vers la liste des écoles.
+
+## Bande de synthèse
+
+`school-summary-band` est affichée sur chaque panneau de la fiche, au-dessus du contenu d’onglet (`SchoolController::schoolSummary`).
+
+| Chiffre | Règle |
+|---------|-------|
+| Non facturé | Sessions avec `begin <= now` et `invoice_id` vide. Le HT est la somme de `planningGain`. Le TTC est `amountTtcFromHt` de cette somme (une conversion, pas une somme de TTC de ligne déjà arrondis). Lien : `?panel=billing` |
+| À encaisser | Toutes les factures impayées de cette école, quelle que soit l’année d’émission (`paid_at` null). HT et TTC passent par `amountHt()` / `amountTtc()` (prime incluse). Lien : liste des factures avec `school_id` et `payment=unpaid`. Ce n’est pas la carte « à encaisser » de la Synthèse, qui ne garde que les factures émises cette année |
+| Prochaine session | Premier planning avec `begin > now`, ou un tiret |
 
 ## Calcul des montants
 
@@ -131,7 +141,7 @@ Mode Edit uniquement. L’en-tête de chaque cours est une seule ligne : nom du 
 
 Les lignes d’aperçu viennent de `Tools::getInvoiceDetails(..., $courseId)`. `Planning::getPlanningBySchoolAndDate` filtre `plannings.course_id` seulement si un cours est fourni. À l’enregistrement, `InvoiceService::linkPlanningToInvoice` écrit `préfixe facture + id` sur **toutes** les sessions de la fenêtre, y compris celles qui avaient déjà un numéro. L’écran école masque **Facturer tout le mois** dès qu’une session est facturée : un mois mixte ne peut pas être réécrit d’un coup. **Facturer** sur un cours seulement en partie facturé réécrit quand même toutes les sessions de ce cours pour le mois. Une création Trésorerie qui poste un `course_id` fait de même. `BillingController::setBill` écrase de la même façon ; le formulaire d’assignation n’apparaît que si le mois est entièrement non facturé et n’envoie pas `course_id`.
 
-Depuis la facturation école, le périmètre est un `course_id` caché. L’indication affiche le nom du cours ou **Tout le mois**. La description est préremplie avec le nom du cours. `from_school_billing` renvoie vers `school.show#billing`.
+Depuis la facturation école, le périmètre est un `course_id` caché. L’indication affiche le nom du cours ou **Tout le mois**. La description est préremplie avec le nom du cours. `from_school_billing` renvoie vers `school.show` avec le fragment `#billing`. Ce fragment ne sélectionne pas l’onglet. L’onglet est `?panel=billing` (ou `?focus=billing`). L’ancre `#billing` n’existe que si le panneau facturation est déjà celui qui est rendu.
 
 Hors facturation école, le formulaire de création affiche un select **Périmètre** (`invoice_scope`) : vide = tout le mois, sinon chaque cours de l’école (`$school->courses()`, ordre du nom, **y compris les cours archivés** — pas `SchoolCourseOptions`). Le select ne recharge pas l’aperçu. L’aperçu suit le `course_id` du GET ; `store` rattache le `course_id` posté. Pour changer les lignes, rouvrir la création avec la query voulue.
 
@@ -151,6 +161,10 @@ La TVA des factures est fixe : `Tools::VAT_MULTIPLIER` vaut **1,2** (`Tools::vat
 `course_id` est toujours enregistré s’il a été posté.
 
 Un HT à **0**, un formulaire vide ou un résultat négatif est refusé (erreur `amount_ht`, `invoice_amount_must_be_positive`). Aucune facture n’est créée. `invoiceHtFromForm(0, 120)` vaut quand même 100 : un HT non positif laisse passer un TTC positif.
+
+### La création est atomique
+
+`store` exécute l’insertion, l’écriture du PDF et `linkPlanningToInvoice` dans une seule `DB::transaction`. Le fichier `invoices/{préfixe}{id}.pdf` n’est pas couvert par cette transaction. Le drapeau `pdfWritten` est posé juste avant `InvoiceService::saveToDisk`, pour inclure une écriture partielle. Si une exception survient après ce drapeau, et que le fichier n’existait pas déjà, le `catch` le supprime. Un fichier déjà présent (un orphelin d’un échec plus ancien, par exemple) est laissé en place. L’insertion est annulée avec la transaction : un échec ne laisse pas une facture numérotée sans PDF et ne consomme pas le numéro. L’utilisateur voit `invoice_save_error` et reste sur le formulaire. Un id déjà pris échoue de la même façon : le PDF qui appartient déjà à ce numéro n’est pas supprimé.
 
 Le pied (`InvoiceGenerator::drawInvoiceDetailsTable`) ne somme pas les lignes. **Total HT** = `Invoice::amountHt()`, **Total TVA 20%** = `amountTtc() − amountHt()`, **Total TTC** = `amountTtc()`. Ces deux méthodes ajoutent la prime hors cours quand `bonus_amount` est positif. `amountStoredAsHt()` compare seulement `invoices.amount` (prime exclue) au HT planning lié à 0,02 près. Une facture à la demande actuelle (pas de total planning correspondant) est donc relue en TTC.
 
@@ -190,7 +204,7 @@ La création depuis les factures sans `cmd=detailed` masque les champs de prime 
 | Dernière facture, payée | Refusé | `invoice_paid_locked` |
 | Facture plus ancienne, payée ou non | Refusé | `invoice_series_locked` (« Seule la dernière facture de la série… ») |
 
-`edit`, `update` et `destroy` redirigent vers la liste avec ce flash d’erreur. La liste grise les icônes modifier et supprimer et garde l’infobulle. Le bascule payé et l’émission e-facture ne font pas partie de ce verrou. Supprimer la dernière facture libère ce numéro : la création suivante le réutilise, et la facture précédente devient la dernière.
+`edit`, `update` et `destroy` redirigent vers la liste avec ce flash d’erreur. La liste grise les icônes modifier et supprimer et garde l’infobulle. Le bascule payé et l’émission e-facture ne font pas partie de ce verrou. Le bascule est seulement `POST /invoice/payed/{invoice_id}` (`invoice.payed`) ; un GET répond 405. L’id d’une autre entreprise répond 404. Supprimer la dernière facture libère ce numéro : la création suivante le réutilise, et la facture précédente devient la dernière.
 
 Un lecteur reste en **403**. La facture d’une autre entreprise reste en **403**.
 

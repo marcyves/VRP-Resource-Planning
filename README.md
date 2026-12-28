@@ -46,7 +46,7 @@ Web app for **scheduling**, **budgeting**, and **invoice tracking** for trainers
 - **Bank reconciliation** (XLSX imports, match invoices / expenses)
 - **Documents** attached to a school
 - **Calendar import** (mapping, event handling)
-- Authentication and company-scoped roles (browse / edit modes)
+- Authentication and company-scoped roles (admin, editor, reader). Browse / Edit only hides controls; a reader’s writes are rejected on the server
 
 ---
 
@@ -61,7 +61,7 @@ Web app for **scheduling**, **budgeting**, and **invoice tracking** for trainers
 | ----------- | -------------------------------------------------------------------- |
 | **Home**    | `/home` — school list (billed TTC, unbilled TTC + hours)             |
 | **Logo**    | Returns to home                                                      |
-| **Billing** | On each school page (`#billing`): **Invoice** one course, or the whole month while every session is still unbilled |
+| **Billing** | On each school page (`?panel=billing`): **Invoice** one course, or the whole month while every session is still unbilled |
 | **Agenda**  | Planning + calendar only                                             |
 | **CSS**     | Tokens in `theme.css`, `.data-table`, `.nice-form`                   |
 
@@ -225,6 +225,8 @@ php artisan test --testsuite=Unit   # no database
 ```
 
 `phpunit.xml` sets `DB_DATABASE=testing` but **inherits `DB_CONNECTION` from `.env`**. The `2026_06_02_120000_add_short_description_to_programs_table` migration is idempotent (`Schema::hasColumn` guard). Prefer `./vendor/bin/sail test`.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request: PHP **8.4**, MySQL **8.0** database `testing` (user `vrp`), `composer install`, Node **22**, `npm ci` and `npm run build`, `vendor/bin/pint --test`, then `vendor/bin/phpunit`. The workflow sets `DB_CONNECTION=mysql` itself. PHPStan stays local; CI does not run it.
 
 Account-request mail in tests: `tests/Feature/LandingPageTest.php` (needs a migratable DB).
 

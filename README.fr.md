@@ -46,7 +46,7 @@ Application web de **planification**, **budgétisation** et **suivi facturation*
 - **Rapprochement bancaire** (imports XLSX, rapprochements factures / dépenses)
 - **Documents** rattachés à une école
 - **Import calendrier** (mapping, gestion des évènements)
-- Authentification, rôles utilisateur liés à l’entreprise (mode lecture / édition)
+- Authentification et rôles liés à l’entreprise (admin, éditeur, lecteur). Éditer / Parcourir ne fait que masquer les contrôles ; les écritures d’un lecteur sont refusées côté serveur
 
 ---
 
@@ -61,7 +61,7 @@ La **v2** apporte une refonte de l’interface (2025–2026) : coque sidebar + t
 | --------------- | -------------------------------------------------------------------- |
 | **Accueil**     | `/home` — liste des écoles (facturé TTC, non facturé TTC + heures)   |
 | **Logo**        | Retour à l’accueil (`home`)                                          |
-| **Facturation** | Sur chaque fiche école (`#billing`) : **Facturer** un cours, ou tout le mois tant qu’aucune session n’est facturée |
+| **Facturation** | Sur chaque fiche école (`?panel=billing`) : **Facturer** un cours, ou tout le mois tant qu’aucune session n’est facturée |
 | **Agenda**      | Planning + calendrier uniquement                                     |
 | **CSS**         | Tokens `theme.css`, tableaux `.data-table`, formulaires `.nice-form` |
 
@@ -225,6 +225,8 @@ php artisan test --testsuite=Unit   # sans base
 ```
 
 `phpunit.xml` fixe `DB_DATABASE=testing` mais **hérite `DB_CONNECTION` du `.env`**. La migration `2026_06_02_120000_add_short_description_to_programs_table` est idempotente (garde `Schema::hasColumn`). Préférer `./vendor/bin/sail test`.
+
+GitHub Actions (`.github/workflows/ci.yml`) tourne à chaque push et pull request : PHP **8.4**, MySQL **8.0**, base `testing` (utilisateur `vrp`), `composer install`, Node **22**, `npm ci` et `npm run build`, `vendor/bin/pint --test`, puis `vendor/bin/phpunit`. Le workflow fixe lui-même `DB_CONNECTION=mysql`. PHPStan reste local ; la CI ne le lance pas.
 
 Mail de demande de compte : `tests/Feature/LandingPageTest.php` (nécessite une DB migrable).
 

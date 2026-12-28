@@ -22,7 +22,7 @@ Agenda page → secondary button **Import a calendar** (`calendar.index`). There
 | `POST /admin/calendars/reimport/{source}` | `calendar.reimport` | Re-run with stored mappings (summary field) |
 | `DELETE /admin/calendars/delete/{source}` | `calendar.destroy` | Delete the `calendar_sources` row |
 
-Auth + tenant middleware. **Reimport** and **Delete** buttons render only in **Edit** mode.
+Auth, tenant, and `tenant.writer`. A reader can open the page; upload, import, reimport, and delete return 403. **Reimport** and **Delete** buttons render only in **Edit** mode, which readers never reach (`User::getMode()` forces Browse).
 
 ```text
 Agenda → Import a calendar
@@ -83,9 +83,22 @@ Parser: `u01jmg3/ics-parser` (`ICal`), timezone **Europe/Paris**, `defaultSpan` 
 - **Reimport after mapping a course** (the stored morph prefers course) typically skips every event, because the rebuilt mapping has no `group_id`. Reimport is reliable only when the stored morph is a **group** (then the first linked course is inferred).
 - Changing **ICS source field** to description/location while mapping rows were built from **summaries** makes lookup keys miss → all skipped.
 - Upload validation allows both `ics_file` and `ics_url` to be empty (`nullable`). Always provide one.
-- Destroy deletes the `calendar_sources` row. It tries `Storage::delete('calendars/'.$filename)`, which is not the hashed `storage_path` written at upload, so the file under `storage/app/calendars/` is often left behind. Sessions remain (no stored `calendar_source_id`).
-- Remote URL is fetched server-side; the host must be reachable from the app (no auth header support in code).
-- No tenant filter on `CalendarSource::latest()` in `index` — history is global to the database, not `company_id`.
+- Destroy deletes the `calendar_sources` row and, when `storage_path` is set and the file exists, that file. The success flash says the associated sessions were removed. They are not: `Planning::$fillable` omits `calendar_source_id`, imported rows are not linked, and `destroy` does not delete `plannings`.
+- History is limited to the current company: `index` keeps sources whose school has this `company_id`. Upload requires that `school_id`. `import` loads the source with `companySource` (404 otherwise). `reimport` and `destroy` return 404 for another company (`authorizeSource`). A course or group id from another company is dropped by `tenantMappings`; the import continues without that target.
+
+## Remote ICS URLs
+
+`ics_url` is optional. When it is present it must be a URL and `SafeRemoteUrl::isSafe` must accept it, or validation fails with `validation.url`.
+
+| Rule | Detail |
+|------|--------|
+| Scheme | `http` or `https` only |
+| Port | Default only: 80 or 443. Any other port fails |
+| Credentials | A user or password in the URL fails |
+| Host | `localhost`, `*.localhost`, and `*.local` fail |
+| Addresses | Every resolved A and AAAA address must be a public IP (`FILTER_FLAG_NO_PRIV_RANGE` and `FILTER_FLAG_NO_RES_RANGE`). `127.0.0.1`, private LAN ranges, and `169.254.169.254` fail. An unresolvable host fails |
+
+The check runs at upload. A DNS change between that check and the later fetch is still possible: the fetcher does not pin the address it just resolved. No `Authorization` header is sent. The host must be reachable from the app.
 
 ## Architecture
 
@@ -94,6 +107,7 @@ Parser: `u01jmg3/ics-parser` (`ICal`), timezone **Europe/Paris**, `defaultSpan` 
 | Routes | `routes/web.php` prefix `admin/calendars` |
 | Controller | `app/Http/Controllers/CalendarFileController.php` |
 | Parser / import | `app/Services/CalendarService.php` |
+| Remote URL guard | `app/Support/SafeRemoteUrl.php` |
 | Unused matcher | `app/Services/CalendarMatcher.php` |
 | Models | `CalendarSource`, `CalendarMapping` (morph to `Course` or `Group`) |
 | Views | `resources/views/calendar/manage.blade.php`, `mapping.blade.php` |
