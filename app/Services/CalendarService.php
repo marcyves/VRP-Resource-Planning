@@ -11,12 +11,14 @@ use App\Models\CalendarSource;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use App\Support\SafeRemoteUrl;
 
 class CalendarService
 {
     public function getFirstEventDetails(CalendarSource $source): array
     {
         $target = $source->url ?: storage_path('app/' . $source->storage_path);
+        $this->assertSafeRemoteTarget($target);
         $ical = new \ICal\ICal($target, [
             'defaultTimeZone' => 'Europe/Paris',
         ]);
@@ -47,6 +49,8 @@ class CalendarService
                 throw new \Exception("Le fichier physique est introuvable à l'adresse : " . $target);
             }
         }
+
+        $this->assertSafeRemoteTarget($target);
 
         $ical = new ICal($target, [
             'defaultSpan'     => 2,
@@ -80,6 +84,8 @@ class CalendarService
                 $target = Storage::path('calendars/' . $source);
             }
         }
+
+        $this->assertSafeRemoteTarget($target);
 
         if (!filter_var($target, FILTER_VALIDATE_URL) && !file_exists($target)) {
             throw new \Exception("Fichier introuvable : " . $target);
@@ -132,8 +138,14 @@ class CalendarService
 
                 $rate = 0;
                 $sessionLength = 0;
+                $companyId = $source->school?->company_id;
                 if ($courseId) {
-                    $course = Course::find($courseId);
+                    $course = Course::query()
+                        ->whereHas('school', fn ($query) => $query->where('company_id', $companyId))
+                        ->find($courseId);
+                    if (! $course) {
+                        $courseId = null;
+                    }
                     if ($course) {
                         $rate = $course->rate ?? 0;
                         $sessionLength = $course->session_length ?? 0;
@@ -141,7 +153,7 @@ class CalendarService
                 }
 
                 if ($groupId && !$courseId) {
-                    $group = Group::find($groupId);
+                    $group = Group::forCompany((int) $companyId)->find($groupId);
                     if ($group) {
                         $firstCourse = $group->getCourses()->first();
                         if ($firstCourse) {
@@ -155,7 +167,7 @@ class CalendarService
                 if ($courseId || $groupId) {
                     // Si on a le groupe mais pas le cours, on cherche le premier cours associé au groupe
                     if ($groupId && !$courseId) {
-                        $group = Group::find($groupId);
+                        $group = Group::forCompany((int) $companyId)->find($groupId);
                         if ($group) {
                             $firstCourse = $group->getCourses()->first();
                             if ($firstCourse) {
@@ -205,5 +217,12 @@ class CalendarService
             }
             return $stats;
         });
+    }
+
+    private function assertSafeRemoteTarget(string $target): void
+    {
+        if (filter_var($target, FILTER_VALIDATE_URL) && ! SafeRemoteUrl::isSafe($target)) {
+            throw new Exception('Remote calendar URL is not allowed.');
+        }
     }
 }

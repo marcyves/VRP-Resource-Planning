@@ -22,7 +22,8 @@
                     <td class="date">{{ $group->year }}</td>
                     @if (Auth::user()->getMode() == 'Edit')
                         <td class="card-actions">
-                            <form action="{{ route('group.link', $group->id) }}" method="get">
+                            <form action="{{ route('group.link', $group->id) }}" method="post">
+                                @csrf
                                 <x-button-secondary type="submit" title="{{ __('messages.add') }}">
                                     <x-rune-icon name="arrow-up" :size="18" />
                                 </x-button-secondary>

@@ -12,6 +12,7 @@ class BillingController extends Controller
 {
     public function previous(School $school, Request $request)
     {
+        $this->authorizeSchool($school);
         $billingYear = Tools::getBillingYear($request);
         $currentMonth = Tools::getCurrentMonth($request) - 1;
 
@@ -30,6 +31,7 @@ class BillingController extends Controller
 
     public function next(School $school, Request $request)
     {
+        $this->authorizeSchool($school);
         $billingYear = Tools::getBillingYear($request);
         $currentMonth = Tools::getCurrentMonth($request) + 1;
 
@@ -48,6 +50,7 @@ class BillingController extends Controller
 
     public function toggleByDate(School $school)
     {
+        $this->authorizeSchool($school);
         session(['school_billing_by_date' => ! session('school_billing_by_date', false)]);
 
         return $this->redirectToSchoolBilling($school);
@@ -55,6 +58,7 @@ class BillingController extends Controller
 
     public function jumpToUnbilled(School $school, Request $request)
     {
+        $this->authorizeSchool($school);
         $billingYear = Tools::getBillingYear($request);
         $currentMonth = Tools::getCurrentMonth($request);
         $previousPeriod = $school->findPreviousUnbilledPeriod($billingYear, $currentMonth);
@@ -71,9 +75,7 @@ class BillingController extends Controller
 
     public function setBill(Request $request, School $school)
     {
-        if ($school->company_id !== Auth::user()->company_id) {
-            abort(403);
-        }
+        $this->authorizeSchool($school);
 
         $month = $request->month;
         $year = $request->year;
@@ -170,10 +172,21 @@ class BillingController extends Controller
         $schoolId = session('school_id');
 
         if ($schoolId) {
-            return $this->redirectToSchoolBilling(School::findOrFail($schoolId));
+            $school = School::query()
+                ->where('company_id', Auth::user()->company_id)
+                ->find($schoolId);
+
+            if ($school) {
+                return $this->redirectToSchoolBilling($school);
+            }
         }
 
         return redirect()->route('school.index');
+    }
+
+    private function authorizeSchool(School $school): void
+    {
+        abort_unless($school->company_id === Auth::user()->company_id, 404);
     }
 
     private function redirectToSchoolBilling(School $school): \Illuminate\Http\RedirectResponse

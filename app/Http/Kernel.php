@@ -66,6 +66,7 @@ class Kernel extends HttpKernel
         'signed' => \App\Http\Middleware\ValidateSignature::class,
         'superadmin' => \App\Http\Middleware\EnsureSuperAdmin::class,
         'tenant' => \App\Http\Middleware\EnsureTenantUser::class,
+        'tenant.writer' => \App\Http\Middleware\EnsureTenantWriter::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'landing.traffic' => \App\Http\Middleware\RecordLandingVisit::class,

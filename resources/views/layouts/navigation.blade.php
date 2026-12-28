@@ -175,7 +175,13 @@
     document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('edit-toggle')?.addEventListener('change', (e) => {
             e.target.classList.add('toggled-once');
-            window.location.href = "{{ route('profile.switch') }}";
+            fetch("{{ route('profile.switch') }}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            }).then(() => window.location.reload());
         });
 
         document.querySelectorAll('.app-sidebar__nav .sidebar-link')?.forEach((link) => {

@@ -93,7 +93,7 @@ Route::middleware(['auth', 'superadmin'])->prefix('super-admin')->name('super-ad
 Route::post('/webhooks/e-invoice/{platform}', ElectronicInvoiceWebhookController::class)
     ->name('webhooks.e-invoice');
 
-Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(function () {
+Route::middleware(['auth', 'tenant', 'tenant.writer', SetTerminologyLocale::class])->group(function () {
     Route::get('/facturer', [BillingNavController::class, 'index'])->name('billing.prepare');
     Route::get('/facturer/previous', [BillingNavController::class, 'previous'])->name('billing.prepare.previous');
     Route::get('/facturer/next', [BillingNavController::class, 'next'])->name('billing.prepare.next');
@@ -130,8 +130,8 @@ Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(functi
 
     Route::get('/group', [GroupController::class, 'index'])->name('group.index');
     Route::get('/group/{course_id}/create', [GroupController::class, 'create'])->name('group.new');
-    Route::get('/group/link/{group_id}', [GroupController::class, 'link'])->name('group.link');
-    Route::get('/group/switch/{group_id}', [GroupController::class, 'switch'])->name('group.switch');
+    Route::post('/group/link/{group_id}', [GroupController::class, 'link'])->name('group.link');
+    Route::post('/group/switch/{group_id}', [GroupController::class, 'switch'])->name('group.switch');
     Route::delete('/group/unlink/{group_id}', [GroupController::class, 'unlink'])->name('group.unlink');
     Route::post('/group/{course_id}', [GroupController::class, 'store'])->name('group.save')->whereNumber('course_id');
     Route::resource('/group', GroupController::class)
@@ -169,11 +169,11 @@ Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(functi
 
     Route::get('/invoice/schools', [InvoiceController::class, 'schools'])->name('invoice.schools');
     Route::post('/invoice/context/school', [InvoiceController::class, 'selectSchool'])->name('invoice.selectSchool');
-    Route::get('/invoice/payed/{invoice_id}', [InvoiceController::class, 'payed'])->name('invoice.payed');
+    Route::post('/invoice/payed/{invoice_id}', [InvoiceController::class, 'payed'])->name('invoice.payed');
     Route::post('/invoice/{invoice}/submit-electronic', [InvoiceController::class, 'submitElectronic'])
         ->name('invoice.submitElectronic');
     Route::resource('/invoice', InvoiceController::class);
-    Route::resource('/documents', DocumentController::class);
+    Route::resource('/documents', DocumentController::class)->only(['show', 'edit', 'destroy']);
 
     Route::get('/treasury/invoices', [TreasuryController::class, 'invoices'])->name('treasury.invoices.index');
     Route::get('/treasury', [TreasuryController::class, 'index'])->name('treasury.index');
@@ -220,10 +220,9 @@ Route::middleware(['auth', 'tenant', SetTerminologyLocale::class])->group(functi
     Route::get('/company/', [CompanyController::class, 'show'])->name('company.show');
     Route::get('/company/edit', [CompanyController::class, 'edit'])->name('company.edit');
     Route::put('/company', [CompanyController::class, 'update'])->name('company.update');
-    Route::get('/company/{company_id}', [CompanyController::class, 'show'])->name('company.show_any');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::get('/profile/switch', [ProfileController::class, 'switch'])->name('profile.switch');
+    Route::post('/profile/switch', [ProfileController::class, 'switch'])->name('profile.switch');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });

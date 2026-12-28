@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 
 class Planning extends Model
@@ -14,9 +16,30 @@ class Planning extends Model
 
     public $fillable = ['begin', 'end', 'location', 'group_id', 'course_id', 'invoice_id', 'billable_rate', 'session_length'];
 
-    public function invoice()
+    public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
+    }
+
+    /**
+     * Sessions belonging to a company, through their course's school.
+     */
+    public function scopeForCompany(Builder $query, int $companyId): Builder
+    {
+        return $query->whereHas(
+            'course.school',
+            fn (Builder $schoolQuery) => $schoolQuery->where('company_id', $companyId)
+        );
     }
 
     public function getSessionLength()

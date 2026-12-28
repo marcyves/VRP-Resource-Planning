@@ -13,7 +13,8 @@
         </div>
         @if (Auth::user()->getMode() == 'Edit')
             <div class="group-header__tools" role="toolbar" aria-label="{{ __('messages.actions') }}">
-                <form action="{{ route('group.switch', $group->id) }}" method="get">
+                <form action="{{ route('group.switch', $group->id) }}" method="post">
+                    @csrf
                     <button class="icon icon--archive group-archive-toggle" type="submit" title="{{ $active ? __('messages.deactivate') : __('messages.activate') }}" aria-label="{{ $active ? __('messages.deactivate') : __('messages.activate') }}">
                         <x-rune-icon :name="$active ? 'archive' : 'archive-restore'" :size="18" />
                     </button>

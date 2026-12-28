@@ -69,15 +69,8 @@
         </div>
 
         <div class="form-group">
-            <x-input-label for="status_id" :value="__('messages.status')" />
-            <select class="form-input" name="status_id" id="status_id">
-                @foreach ($statuses as $status)
-                    <option value="{{ $status->id }}" @selected($status->id == old('status_id', $user->status_id))>
-                        {{ $status->name }}
-                    </option>
-                @endforeach
-            </select>
-            <x-input-error :messages="$errors->get('status_id')" />
+            <x-input-label for="status_name" :value="__('messages.status')" />
+            <x-text-input id="status_name" type="text" :value="$user->getStatusName()" disabled />
         </div>
 
         <div class="form-actions">

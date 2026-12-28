@@ -271,7 +271,7 @@ class InvoiceController extends Controller
 
             return redirect(route('treasury.invoices.index'));
         } catch (\Exception $e) {
-            dd($e);
+            report($e);
             session()->flash('danger', __('messages.invoice_save_error'));
 
             return redirect()->back();
@@ -374,7 +374,7 @@ class InvoiceController extends Controller
 
             return redirect(route('treasury.invoices.index'));
         } catch (\Exception $e) {
-            dd($e);
+            report($e);
 
             session()->flash('danger', __('messages.invoice_update_error'));
 
@@ -384,8 +384,11 @@ class InvoiceController extends Controller
 
     public function payed(string $invoice_id)
     {
+        $bill = Invoice::query()
+            ->where('company_id', Auth::user()->company_id)
+            ->findOrFail($invoice_id);
+
         try {
-            $bill = Invoice::findOrFail($invoice_id);
             $wasPaid = $bill->paid_at !== null;
             $bill->paid_at = $wasPaid ? null : Carbon::now();
             $bill->save();

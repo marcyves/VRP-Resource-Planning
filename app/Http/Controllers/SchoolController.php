@@ -80,7 +80,7 @@ class SchoolController extends Controller
 
     public function add(string $school_id)
     {
-        $school = School::find($school_id);
+        $school = $this->companySchool($school_id);
 
         session()->put('school', $school->name);
         session()->put('school_id', $school->id);
@@ -132,7 +132,7 @@ class SchoolController extends Controller
 
             return redirect(route('school.index'));
         } catch (\Exception $e) {
-            dd($e);
+            report($e);
 
             session()->flash('danger', __('messages.school_save_error', ['name' => $request->name]));
 
@@ -145,6 +145,7 @@ class SchoolController extends Controller
      */
     public function show(School $school, Request $request, ElectronicInvoiceService $electronicInvoiceService)
     {
+        $this->authorizeSchool($school);
         $year = Tools::getCurrentYear($request);
         $billingYear = Tools::getBillingYear($request);
         $currentMonth = Tools::getCurrentMonth($request);
@@ -240,7 +241,7 @@ class SchoolController extends Controller
      */
     public function edit(string $school_id)
     {
-        $school = School::findOrFail($school_id);
+        $school = $this->companySchool($school_id);
         session()->put('school', $school->name);
         session()->put('school_id', $school->id);
         session()->put('last_school_id', $school->id);
@@ -269,8 +270,9 @@ class SchoolController extends Controller
             $this->schoolCodeMessages()
         );
 
+        $school = $this->companySchool($school_id);
+
         try {
-            $school = School::findOrFail($school_id);
             $school->name = $validated['name'];
             $school->code = $validated['code'] ?? null;
             $school->context = $request->input('context', \App\Support\SchoolContext::EDUCATION);
@@ -313,6 +315,7 @@ class SchoolController extends Controller
      */
     public function destroy(School $school)
     {
+        $this->authorizeSchool($school);
         if ($school->countCourses() > 0) {
 
             session()->flash('danger', __('messages.school_delete_has_courses'));
@@ -327,6 +330,18 @@ class SchoolController extends Controller
         session()->flash('warning', __('messages.school_deleted_success'));
 
         return redirect()->back();
+    }
+
+    private function companySchool(string $schoolId): School
+    {
+        return School::query()
+            ->where('company_id', Auth::user()->company_id)
+            ->findOrFail($schoolId);
+    }
+
+    private function authorizeSchool(School $school): void
+    {
+        abort_unless($school->company_id === Auth::user()->company_id, 404);
     }
 
     private function normalizeSchoolCode(Request $request): void
