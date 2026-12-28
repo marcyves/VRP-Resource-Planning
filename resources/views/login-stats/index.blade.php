@@ -3,7 +3,7 @@
         <h2>{{ __('messages.login_stats') }}</h2>
     </x-slot>
 
-    <p class="form-hint">{{ __('messages.login_stats_intro') }}</p>
+    <p class="form-hint help-box">{{ __('messages.login_stats_intro') }}</p>
 
     <x-kpi-grid :items="[
         ['icon' => 'shield', 'label' => __('messages.login_stats_total'), 'value' => (string) $totalCount, 'variant' => 'info'],

@@ -3,7 +3,7 @@
         <h2>{{ __('messages.landing_traffic') }}</h2>
     </x-slot>
 
-    <p class="form-hint">{{ __('messages.landing_traffic_intro') }} {{ __('messages.landing_traffic_timezone', ['tz' => $displayTimezone]) }}</p>
+    <p class="form-hint help-box">{{ __('messages.landing_traffic_intro') }} {{ __('messages.landing_traffic_timezone', ['tz' => $displayTimezone]) }}</p>
 
     <x-kpi-grid :items="[
         ['icon' => 'chart', 'label' => __('messages.landing_traffic_visits'), 'value' => (string) $visitCount, 'variant' => 'info'],
