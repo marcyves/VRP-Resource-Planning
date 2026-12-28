@@ -623,4 +623,5 @@ return [
     'delete_school' => 'Elimina la scuola',
     'delete_school_confirm' => 'Eliminare definitivamente questa scuola?',
     'manual_invoice' => 'Fattura manuale',
+    'invoice_dashboard_outstanding_link' => 'Vedi le fatture da incassare',
 ];

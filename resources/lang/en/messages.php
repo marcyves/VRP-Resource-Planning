@@ -973,4 +973,5 @@ return [
     'delete_school' => 'Delete school',
     'delete_school_confirm' => 'Permanently delete this school?',
     'manual_invoice' => 'Manual invoice',
+    'invoice_dashboard_outstanding_link' => 'View outstanding invoices',
 ];
