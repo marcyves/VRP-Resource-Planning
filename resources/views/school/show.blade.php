@@ -15,11 +15,13 @@
 
     <x-school-detail-tabs :school="$school" :panel="$panel" />
 
+    <x-school-summary-band :school="$school" :summary="$schoolSummary" />
+
     <div class="school-details-grid">
         @if ($panel === 'courses')
             <section>
                 <article>
-                    <x-school-header :school_name="$school_name" :school_id="$school_id" :show-name="false" />
+                    <x-school-header :school_name="$school_name" :school_id="$school_id" :show-name="false" :labelled="true" :show-delete="false" />
                     <p class="page-toolbar__actions">
                         <a class="btn btn-secondary" href="{{ route('treasury.invoices.index', ['school_id' => $school->id]) }}">{{ __('messages.view_invoices') }}</a>
                     </p>
@@ -133,6 +135,17 @@
                     </div>
                     @endif
                 </dl>
+
+                @if (Auth::user()->getMode() == 'Edit')
+                    <div class="school-danger-zone">
+                        <h4 class="school-danger-zone__title">{{ __('messages.danger_zone') }}</h4>
+                        <form action="{{ route('school.destroy', $school->id) }}" method="post" data-confirm-message="{{ __('messages.delete_school_confirm') }}">
+                            @csrf
+                            @method('delete')
+                            <button type="submit" class="btn btn-danger">{{ __('messages.delete_school') }}</button>
+                        </form>
+                    </div>
+                @endif
             </section>
         @elseif ($panel === 'documents')
             <section>

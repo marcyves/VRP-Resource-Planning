@@ -486,3 +486,99 @@ main .school-details-grid > section {
     color: var(--text-subtle);
     text-align: center;
 }
+/* School summary band — unbilled, outstanding, next session (TTC first) */
+.school-summary-band {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-3);
+    margin: 0 0 var(--spacing-4);
+}
+
+.school-summary-band__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--border-subtle, var(--border));
+    border-radius: var(--rounded-lg);
+    background: var(--surface-card, var(--surface));
+    color: inherit;
+    text-decoration: none;
+    min-height: 44px;
+}
+
+a.school-summary-band__item:hover {
+    border-color: var(--brand-accent);
+}
+
+a.school-summary-band__item:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.school-summary-band__label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+}
+
+.school-summary-band__value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-heading);
+}
+
+.school-summary-band__hint {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.school-header__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+}
+
+.school-danger-zone {
+    margin-top: var(--spacing-6, 1.5rem);
+    padding: var(--spacing-4);
+    border: 1px solid var(--danger-border, #e5b4b4);
+    border-radius: var(--rounded-lg);
+}
+
+.school-danger-zone__title {
+    margin: 0 0 var(--spacing-3);
+    color: var(--danger-color, #b42318);
+}
+
+@media (max-width: 640px) {
+    .school-summary-band {
+        grid-template-columns: 1fr;
+    }
+
+    .school-summary-band__item {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: var(--spacing-3);
+    }
+
+    .school-header__tools {
+        width: 100%;
+    }
+
+    .school-header__action {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+.school-header__action .rune-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+}
