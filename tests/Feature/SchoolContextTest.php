@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\School;
 use App\Models\User;
 use App\Support\SchoolContext;
@@ -14,6 +15,8 @@ class SchoolContextTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $companyId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -22,11 +25,15 @@ class SchoolContextTest extends TestCase
             StatusSeeder::class,
             CompanySeeder::class,
         ]);
+
+        // Auto-increment ids drift between tests (transaction rollback does
+        // not reset them): never hard-code the seeded company id.
+        $this->companyId = (int) Company::query()->where('bill_prefix', 'XDM')->value('id');
     }
 
     public function test_school_defaults_to_education_context(): void
     {
-        $school = School::factory()->create(['company_id' => 2]);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
 
         $this->assertSame(SchoolContext::EDUCATION, $school->fresh()->context);
         $this->assertFalse($school->fresh()->isMentoring());
@@ -34,9 +41,9 @@ class SchoolContextTest extends TestCase
 
     public function test_school_update_persists_mentoring_context(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
         $school = School::factory()->create([
-            'company_id' => 2,
+            'company_id' => $this->companyId,
             'context' => SchoolContext::EDUCATION,
         ]);
 
@@ -54,9 +61,9 @@ class SchoolContextTest extends TestCase
 
     public function test_mentoring_school_show_uses_overlay_labels(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
         $school = School::factory()->create([
-            'company_id' => 2,
+            'company_id' => $this->companyId,
             'context' => SchoolContext::MENTORING,
         ]);
 
@@ -72,9 +79,9 @@ class SchoolContextTest extends TestCase
     {
         config(['app.locale' => 'fr']);
 
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
         $school = School::factory()->create([
-            'company_id' => 2,
+            'company_id' => $this->companyId,
             'context' => SchoolContext::EDUCATION,
         ]);
 
@@ -89,9 +96,9 @@ class SchoolContextTest extends TestCase
     {
         config(['app.locale' => 'fr']);
 
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
         School::factory()->create([
-            'company_id' => 2,
+            'company_id' => $this->companyId,
             'context' => SchoolContext::MENTORING,
             'name' => 'Mentor School',
         ]);

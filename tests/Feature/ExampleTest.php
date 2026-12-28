@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    // Without this, GET / commits a landing_visits row that pollutes
+    // LandingTrafficTest counts later in the suite.
+    use RefreshDatabase;
+
     /**
      * A basic test example.
      */

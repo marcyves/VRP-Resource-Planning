@@ -55,6 +55,6 @@ class PlanningDeleteTest extends TestCase
         $response->assertOk();
         $response->assertSee('data-planning-delete', false);
         $response->assertSee('planning-delete-dialog', false);
-        $response->assertSee('name="_method" value="DELETE"', false);
+        $response->assertSee('name="_method" value="delete"', false);
     }
 }

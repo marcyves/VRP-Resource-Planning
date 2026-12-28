@@ -20,12 +20,12 @@ class CourseFactory extends Factory
     {
         return [
             'name' => 'Course: '.rand(1, 10),
-            'school_id' => fake()->randomElement(School::all()),
+            'school_id' => School::factory(),
             'sessions' => 8,
             'session_length' => 2.0,
             'year' => '2023',
             'semester' => 'S1',
-            'program_id' => fake()->randomElement(Program::all()),
+            'program_id' => Program::factory(),
             'rate' => 87.50,
             'short_name' => 'CRS',
             'active' => true,

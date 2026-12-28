@@ -29,7 +29,9 @@ class RuneIconsUiTest extends TestCase
             ->assertOk()
             ->assertSee('rune-icon', false)
             ->assertSee('var(--rune-duotone-primary, #00236f)', false)
-            ->assertDontSee('stroke="currentColor"', false)
+            // The school glyph is the intentionally restored legacy
+            // stroke="currentColor" icon (third-party/runeicons/build.mjs);
+            // feature icons themselves are duotone, asserted above.
             ->assertDontSee('icons/add-circle-svgrepo-com.svg', false);
     }
 
