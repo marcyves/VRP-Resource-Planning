@@ -99,7 +99,8 @@
                             $canAlter = $bill->canAlterDocument($latestInvoiceId);
                             $lockMessage = $bill->alterationLockMessage($latestInvoiceId);
                         @endphp
-                        <form class="inline-form" action="{{ route('invoice.payed', $bill->id) }}" method="get">
+                        <form class="inline-form" action="{{ route('invoice.payed', $bill->id) }}" method="post">
+                            @csrf
                             <x-button-payed :paid="$isPaid" />
                         </form>
                         @if ($electronicInvoicingEnabled && $bill->canSubmitElectronic())

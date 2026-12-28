@@ -89,7 +89,7 @@ class GroupCourseLinkRulesTest extends TestCase
 
         $this->actingAs($user)
             ->withSession(['course_id' => $courseB->id, 'course' => $courseB->name])
-            ->get(route('group.link', $group->id))
+            ->post(route('group.link', $group->id))
             ->assertRedirect()
             ->assertSessionHas('success');
 
@@ -121,7 +121,7 @@ class GroupCourseLinkRulesTest extends TestCase
 
         $this->actingAs($user)
             ->withSession(['course_id' => $courseB->id, 'course' => $courseB->name])
-            ->get(route('group.link', $group->id))
+            ->post(route('group.link', $group->id))
             ->assertRedirect()
             ->assertSessionHas('success');
 

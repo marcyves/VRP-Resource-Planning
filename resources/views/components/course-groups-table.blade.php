@@ -32,7 +32,8 @@
                     @if (Auth::user()->getMode() == 'Edit')
                         <td class="card-actions">
                             @if ($showArchive)
-                                <form action="{{ route('group.switch', $group->id) }}" method="get">
+                                <form action="{{ route('group.switch', $group->id) }}" method="post">
+                                    @csrf
                                     <button class="icon icon--archive group-archive-toggle" type="submit" title="{{ $archived ? __('messages.activate') : __('messages.deactivate') }}" aria-label="{{ $archived ? __('messages.activate') : __('messages.deactivate') }}">
                                         <x-rune-icon :name="$archived ? 'archive-restore' : 'archive'" :size="18" />
                                     </button>

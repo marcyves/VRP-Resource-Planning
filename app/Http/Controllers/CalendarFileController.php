@@ -6,11 +6,14 @@ use App\Models\CalendarMapping;
 use App\Models\CalendarSource;
 use App\Models\Course;
 use App\Models\Group;
+use App\Models\School;
 use App\Services\CalendarService;
+use App\Support\SafeRemoteUrl;
 use App\Support\SchoolCourseOptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class CalendarFileController extends Controller
 {
@@ -24,11 +27,14 @@ class CalendarFileController extends Controller
     public function index()
     {
         // On récupère tous les fichiers .ics du dossier
-        $files = Storage::files('calendars');
+        $files = [];
         /** @var \App\Models\User $user */
         $user = Auth::user();
         $schools = SchoolCourseOptions::schoolsFor($user);
-        $sources = CalendarSource::with('school')->latest()->get();
+        $sources = CalendarSource::with('school')
+            ->whereHas('school', fn ($query) => $query->where('company_id', $user->company_id))
+            ->latest()
+            ->get();
 
         return view('calendar.manage', compact('files', 'schools', 'sources'));
     }
@@ -36,9 +42,22 @@ class CalendarFileController extends Controller
     public function upload(Request $request)
     {
         $request->validate([
-            'school_id' => 'required|exists:schools,id',
-            'ics_file' => 'nullable|file',
-            'ics_url' => 'nullable|url',
+            'school_id' => [
+                'required',
+                Rule::exists('schools', 'id')->where(
+                    fn ($query) => $query->where('company_id', Auth::user()->company_id)
+                ),
+            ],
+            'ics_file' => 'nullable|required_without:ics_url|file|max:5120',
+            'ics_url' => [
+                'nullable',
+                'url',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value && ! SafeRemoteUrl::isSafe((string) $value)) {
+                        $fail(__('validation.url'));
+                    }
+                },
+            ],
         ]);
 
         $path = null;
@@ -100,10 +119,19 @@ class CalendarFileController extends Controller
 
     public function import(Request $request)
     {
-        $source = CalendarSource::findOrFail($request->source_id);
-        $sourceField = $request->ics_source_field; // 'summary' ou 'description'
+        $validated = $request->validate([
+            'source_id' => 'required|integer',
+            'ics_source_field' => 'nullable|in:summary,description,location',
+            'mappings' => 'nullable|array',
+            'mappings.*.course_id' => 'nullable|integer',
+            'mappings.*.group_id' => 'nullable|integer',
+        ]);
 
-        foreach ($request->mappings as $label => $ids) {
+        $source = $this->companySource((int) $validated['source_id']);
+        $sourceField = $validated['ics_source_field'] ?? 'summary';
+        $mappings = $this->tenantMappings($validated['mappings'] ?? []);
+
+        foreach ($mappings as $label => $ids) {
             if (empty($ids['course_id']) && empty($ids['group_id'])) {
                 continue;
             }
@@ -119,7 +147,7 @@ class CalendarFileController extends Controller
         }
 
         // Lancer le service avec les nouvelles règles
-        $stats = $this->calendarService->executeFinalImport($source, $request->mappings, $sourceField);
+        $stats = $this->calendarService->executeFinalImport($source, $mappings, $sourceField);
 
         return redirect()->route('calendar.index')->with(
             'success',
@@ -129,6 +157,7 @@ class CalendarFileController extends Controller
 
     public function reimport(CalendarSource $source)
     {
+        $this->authorizeSource($source);
         // On récupère les mappings existants pour cette école
         $mappingsRecords = CalendarMapping::where('school_id', $source->school_id)->get();
 
@@ -140,6 +169,8 @@ class CalendarFileController extends Controller
             ];
         }
 
+        $mappings = $this->tenantMappings($mappings);
+
         // On lance l'import avec le champ par défaut 'summary'
         // (on pourrait stocker le dernier champ utilisé dans CalendarSource si besoin)
         $stats = $this->calendarService->executeFinalImport($source, $mappings, 'summary');
@@ -150,60 +181,13 @@ class CalendarFileController extends Controller
         );
     }
 
-    public function import0(Request $request)
-    {
-        // 1. Validation de base
-        $request->validate([
-            'source_id' => 'required|exists:calendar_sources,id',
-            'mappings' => 'required|array',
-        ]);
-
-        // 2. Récupération de la source (le fichier et l'école)
-        $source = CalendarSource::with('school')->findOrFail($request->source_id);
-
-        // 3. Extraction et sauvegarde des mappings pour le futur
-        // On boucle sur les choix de l'utilisateur pour enrichir la table 'calendar_mappings'
-        foreach ($request->mappings as $label => $mappingValue) {
-            if (empty($mappingValue)) {
-                continue;
-            }
-
-            // On décompose "Course:5" ou "Group:12"
-            [$type, $id] = explode(':', $mappingValue);
-            $modelClass = 'App\\Models\\'.$type;
-
-            // On enregistre ce lien : la prochaine fois que ce label apparaît pour cette école,
-            // on pourra pré-remplir le formulaire ou automatiser.
-            \App\Models\CalendarMapping::updateOrCreate(
-                [
-                    'school_id' => $source->school_id,
-                    'ics_label' => $label,
-                ],
-                [
-                    'mappable_type' => $modelClass,
-                    'mappable_id' => $id,
-                ]
-            );
-        }
-
-        // 4. Appel au service pour créer les enregistrements dans 'plannings'
-        try {
-            $this->calendarService->executeFinalImport($source, $request->mappings);
-
-            return redirect()->route('calendar.index')
-                ->with('success', "L'importation du fichier [{$source->filename}] a été réalisée avec succès.");
-        } catch (\Exception $e) {
-            return redirect()->back()
-                ->with('error', "Une erreur est survenue lors de l'insertion en base : ".$e->getMessage());
-        }
-    }
-
     public function destroy(CalendarSource $source)
     {
+        $this->authorizeSource($source);
         try {
             // 1. Suppression du fichier physique
-            if (Storage::exists('calendars/'.$source->filename)) {
-                Storage::delete('calendars/'.$source->filename);
+            if ($source->storage_path && Storage::exists($source->storage_path)) {
+                Storage::delete($source->storage_path);
             }
 
             // 2. Suppression de l'entrée en base
@@ -219,5 +203,54 @@ class CalendarFileController extends Controller
             return redirect()->back()
                 ->with('error', 'Erreur lors de la suppression : '.$e->getMessage());
         }
+    }
+
+    private function companySource(int $sourceId): CalendarSource
+    {
+        return CalendarSource::query()
+            ->whereHas('school', fn ($query) => $query->where('company_id', Auth::user()->company_id))
+            ->findOrFail($sourceId);
+    }
+
+    private function authorizeSource(CalendarSource $source): void
+    {
+        $belongsToCompany = School::query()
+            ->whereKey($source->school_id)
+            ->where('company_id', Auth::user()->company_id)
+            ->exists();
+
+        abort_unless($belongsToCompany, 404);
+    }
+
+    /**
+     * Drop mapping targets that do not belong to the current company.
+     *
+     * @param  array<string, array{course_id?: mixed, group_id?: mixed}>  $mappings
+     * @return array<string, array{course_id: int|null, group_id: int|null}>
+     */
+    private function tenantMappings(array $mappings): array
+    {
+        $companyId = Auth::user()->company_id;
+        $clean = [];
+
+        foreach ($mappings as $label => $ids) {
+            $courseId = ! empty($ids['course_id']) ? (int) $ids['course_id'] : null;
+            $groupId = ! empty($ids['group_id']) ? (int) $ids['group_id'] : null;
+
+            if ($courseId && ! Course::query()
+                ->whereKey($courseId)
+                ->whereHas('school', fn ($query) => $query->where('company_id', $companyId))
+                ->exists()) {
+                $courseId = null;
+            }
+
+            if ($groupId && ! Group::forCompany($companyId)->whereKey($groupId)->exists()) {
+                $groupId = null;
+            }
+
+            $clean[$label] = ['course_id' => $courseId, 'group_id' => $groupId];
+        }
+
+        return $clean;
     }
 }

@@ -205,6 +205,8 @@ class PlanningController extends Controller
                 ->with('danger', __('messages.planning_select_course_first'));
         }
 
+        $this->companyCourse($courseId);
+
         $request->session()->put('planning_create_date', $validated['date']);
         $request->session()->put('planning_create_course_id', $courseId);
         $request->session()->put('planning_create_hour', (int) ($validated['hour'] ?? 8));
@@ -232,7 +234,7 @@ class PlanningController extends Controller
             return redirect()->route('planning.index');
         }
 
-        $course = Course::findOrFail($courseId);
+        $course = $this->companyCourse($courseId);
         $school = $course->getSchool();
 
         session()->put('course', $course->name);
@@ -294,17 +296,24 @@ class PlanningController extends Controller
             $course_id = (int) session('course_id');
         }
 
+        if ($request->filled('session_length')) {
+            $request->merge([
+                'session_length' => str_replace(',', '.', (string) $request->input('session_length')),
+            ]);
+        }
+
         $planningFields = $request->validate([
             'date' => 'required|date',
-            'hour' => 'required',
-            'minutes' => 'required',
-            'end_hour' => 'required',
-            'end_minutes' => 'required',
-            'session_length' => 'required',
+            'hour' => 'required|integer|min:0|max:23',
+            'minutes' => 'required|integer|min:0|max:59',
+            'end_hour' => 'required|integer|min:0|max:23',
+            'end_minutes' => 'required|integer|min:0|max:59',
+            'session_length' => 'required|numeric|min:0',
             'course' => 'required|exists:courses,id',
         ]);
 
         $course_id = (int) $planningFields['course'];
+        $this->companyCourse($course_id);
         $session_length = Tools::parseSessionLengthHours($planningFields['session_length']);
         $date = $planningFields['date'];
         $hour = $planningFields['hour'];
@@ -348,6 +357,7 @@ class PlanningController extends Controller
                 'group' => 'required|integer|exists:groups,id',
             ]);
             $group_id = (int) $request->group;
+            $this->companyGroup($group_id);
         }
 
         session(['current_year' => substr($date, 0, 4)]);
@@ -397,9 +407,9 @@ class PlanningController extends Controller
      */
     public function edit(string $id)
     {
-        $planning = Planning::findOrFail($id);
-        $current_group = Group::find($planning->group_id);
-        $course = Course::findOrFail($planning->course_id);
+        $planning = $this->companyPlanning($id);
+        $current_group = Group::forCompany(Auth::user()->company_id)->find($planning->group_id);
+        $course = $this->companyCourse($planning->course_id);
         $this->syncPlanningBreadcrumbContext($course);
         $groups = $course->getLinkedGroups(true);
         if ($current_group && $groups->where('id', $current_group->id)->isEmpty()) {
@@ -439,8 +449,30 @@ class PlanningController extends Controller
      */
     public function update(Request $request, int $id)
     {
+        $planning = $this->companyPlanning($id);
+
+        $validated = $request->validate([
+            'day' => 'required|integer|min:1|max:31',
+            'month' => 'required|integer|min:1|max:12',
+            'year' => 'required|integer|min:2000|max:2100',
+            'hour' => 'required|integer|min:0|max:23',
+            'minutes' => 'required|integer|min:0|max:59',
+            'end_hour' => 'required|integer|min:0|max:23',
+            'end_minutes' => 'required|integer|min:0|max:59',
+            'group_id' => 'required|integer',
+            'course_id' => 'required|integer',
+            'billable_rate' => 'nullable|numeric|min:0',
+        ]);
+
+        $this->companyGroup($validated['group_id']);
+        $course = $this->companyCourse($validated['course_id']);
+
+        if (! checkdate($validated['month'], $validated['day'], $validated['year'])) {
+            return redirect()->back()->withInput()
+                ->withErrors(['day' => __('messages.planning_session_update_error')]);
+        }
+
         try {
-            $planning = Planning::findOrFail($id);
             if ($planning->invoice_id) {
                 session()->flash('danger', __('messages.session_locked_by_invoice'));
 
@@ -449,17 +481,17 @@ class PlanningController extends Controller
 
             $session_length = $planning->GetSessionLength();
 
-            $day = $request->day;
-            $month = $request->month;
-            $year = $request->year;
+            $day = $validated['day'];
+            $month = $validated['month'];
+            $year = $validated['year'];
 
             $date = "$year-$month-$day";
 
-            $hour = $request->hour;
-            $minutes = $request->minutes;
+            $hour = $validated['hour'];
+            $minutes = $validated['minutes'];
 
-            $end_hour = $request->end_hour;
-            $end_minutes = $request->end_minutes;
+            $end_hour = $validated['end_hour'];
+            $end_minutes = $validated['end_minutes'];
 
             $begin = date('Y-m-d H:i:s', strtotime("$date $hour:$minutes:0"));
             // TODO session length is bugged
@@ -467,13 +499,18 @@ class PlanningController extends Controller
 
             $planning->begin = $begin;
             $planning->end = $end;
-            $planning->group_id = $request->group_id;
-            $planning->course_id = $request->course_id;
-            $planning->billable_rate = $request->billable_rate;
+            if (strtotime($end) <= strtotime($begin)) {
+                return redirect()->back()->withInput()
+                    ->withErrors(['end_hour' => __('messages.planning_session_update_error')]);
+            }
+
+            $planning->group_id = $validated['group_id'];
+            $planning->course_id = $validated['course_id'];
+            $planning->billable_rate = $validated['billable_rate'] ?? $planning->billable_rate;
 
             $planning->save();
 
-            $this->syncPlanningBreadcrumbContext(Course::findOrFail($planning->course_id));
+            $this->syncPlanningBreadcrumbContext($course);
 
             session()->flash('success', __('messages.planning_session_updated_success'));
         } catch (\Exception $e) {
@@ -501,9 +538,9 @@ class PlanningController extends Controller
             'date' => 'required_if:offset,custom|nullable|date',
         ]);
 
-        try {
-            $source = Planning::findOrFail($id);
+        $source = $this->companyPlanning($id);
 
+        try {
             if ($source->invoice_id) {
                 session()->flash('danger', __('messages.session_locked_by_invoice'));
 
@@ -565,8 +602,9 @@ class PlanningController extends Controller
      */
     public function destroy(string $id)
     {
+        $planning = $this->companyPlanning($id);
+
         try {
-            $planning = Planning::findOrFail($id);
             if ($planning->invoice_id) {
                 session()->flash('danger', __('messages.session_locked_by_invoice'));
 
@@ -584,6 +622,23 @@ class PlanningController extends Controller
         }
 
         return redirect(route('planning.index'));
+    }
+
+    private function companyPlanning(string|int $id): Planning
+    {
+        return Planning::forCompany(Auth::user()->company_id)->findOrFail($id);
+    }
+
+    private function companyCourse(string|int $id): Course
+    {
+        return Course::query()
+            ->whereHas('school', fn ($query) => $query->where('company_id', Auth::user()->company_id))
+            ->findOrFail($id);
+    }
+
+    private function companyGroup(string|int $id): Group
+    {
+        return Group::forCompany(Auth::user()->company_id)->findOrFail($id);
     }
 
     private function syncPlanningBreadcrumbContext(Course $course): void

@@ -20,7 +20,8 @@ class ProfileUpdateRequest extends FormRequest
             'email' => ['email', 'max:255', Rule::unique(User::class)->ignore($this->user()->id)],
             'phone' => ['nullable', 'string', 'max:50'],
             'website' => ['nullable', 'string', 'max:255'],
-            'status_id' => ['required'],
+            // status_id is intentionally absent: role assignment is an
+            // admin/super-admin action, never a self-service profile field.
             'photo' => 'mimes:jpg,png,gif|max:2048',
         ];
     }
