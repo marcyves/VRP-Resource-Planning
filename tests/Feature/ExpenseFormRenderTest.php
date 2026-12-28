@@ -41,4 +41,21 @@ class ExpenseFormRenderTest extends TestCase
             $html
         );
     }
+
+    public function test_recurring_expense_errors_are_translated_and_clean(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('treasury.expenses.store'), [
+                'expense_date' => '2026-12-28',
+                'label' => 'Abonnement',
+                'amount' => 10,
+                'is_recurring' => 1,
+            ])
+            ->assertSessionHasErrors([
+                'recurring_frequency' => __('messages.recurring_frequency_required'),
+                'recurring_until' => __('messages.recurring_until_required'),
+            ]);
+    }
 }

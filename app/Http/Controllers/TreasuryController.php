@@ -369,6 +369,9 @@ class TreasuryController extends Controller
             'recurring_frequency' => 'nullable|required_if:is_recurring,1|in:monthly,yearly',
             'recurring_until' => 'nullable|required_if:is_recurring,1|date|after_or_equal:expense_date',
             'notes' => 'nullable',
+        ], [
+            'recurring_frequency.required_if' => __('messages.recurring_frequency_required'),
+            'recurring_until.required_if' => __('messages.recurring_until_required'),
         ]);
 
         $date = $expenseDate ?: Carbon::parse($validated['expense_date']);
