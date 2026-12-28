@@ -38,7 +38,7 @@ Les sorties sont limitées à l'entreprise (`expenses.company_id`, `expense_repo
 | Ligne de note | `expenses.expense_report_id` renseigné | `/treasury` `#expense-reports` |
 | Dépense hors note | `expense_report_id` null | `#standalone-expenses` |
 
-L'année de la synthèse est `current_year` en session. La valeur `all` utilise quand même l'année civile courante pour la carte de solde, la liste des notes et les dépenses hors note. `/treasury/expenses` affiche le total TTC annuel des notes de frais (hors lignes autonomes). Le catalogue des catégories est un onglet de **Factures**, pas de Dépenses — voir [Catégories de dépenses](#catégories-de-dépenses).
+L'année de la synthèse est `current_year` en session. La valeur `all` utilise quand même l'année civile courante pour la carte de solde, la liste des notes et les dépenses hors note. `/treasury/expenses` affiche le total TTC annuel des notes de frais (hors lignes autonomes) dans l'en-tête d'année, à côté du filtre. Le catalogue des catégories est un onglet de **Factures**, pas de Dépenses — voir [Catégories de dépenses](#catégories-de-dépenses).
 
 ### Création et édition
 
@@ -81,7 +81,7 @@ Valider une note payée renvoie **403**. Payer une note qui n'est ni `validated`
 `#treasury-balance` n'est pas `BankBalanceService` :
 
 - montant d'ouverture du compte `companies.billing_bank_account_id` s'il existe (**le flag actif n'est pas testé**), sinon le `TreasuryBalance` de l'année (créé à 0 au 1er janvier s'il manque) ;
-- plus la somme de `invoices.amount` pour les factures avec `paid_at` renseigné et `bill_date` dans l'année (les parcours actuels stockent le TTC ; cette carte n'appelle **pas** `amountTtc()`, une ancienne ligne HT est donc additionnée telle quelle) ;
+- plus `Invoice::amountTtc()` pour les factures avec `paid_at` renseigné et `bill_date` dans l'année (TTC des sessions plus une éventuelle prime hors cours ; un ancien `amount` HT est d'abord normalisé) ;
 - moins les totaux brouillon, validé et payé (tous les statuts) ;
 - moins tous les `amount` hors note de l'année, avec ou sans `payment_date`.
 
@@ -116,7 +116,9 @@ Un total de trésorerie positif est teinté positif ; un total négatif est tein
 
 ## Montants de facture et fichiers PDF
 
-Les factures stockent leur `amount` principal en **TTC** dans les parcours actuels de création et d'édition. Le formulaire de création met le **HT** sur la ligne du PDF ; règles, ligne à la demande et piège `cmd=detailed` : [Montants de facture](v2-facturation-par-ecole.md#montants-de-facture). `Invoice::amountHt()` et `Invoice::amountTtc()` normalisent l'édition et le rapprochement bancaire, y compris pour d'anciennes factures planning dont le montant stocké peut correspondre au total HT. Le pied du PDF utilise ces deux méthodes (Total HT, TVA 20 %, Total TTC) et ne somme pas les lignes de désignation.
+Les factures stockent le `amount` des sessions / du forfait en **TTC** dans les parcours actuels de création et d'édition. Une prime hors cours optionnelle est dans `bonus_amount` (TTC). Le formulaire de création met le **HT** sur la ligne du PDF ; règles, ligne de prime, verrou de série et piège `cmd=detailed` : [Montants de facture](v2-facturation-par-ecole.md#montants-de-facture). `Invoice::amountHt()` et `Invoice::amountTtc()` ajoutent cette prime et normalisent le rapprochement bancaire, y compris pour d'anciennes factures planning dont le montant stocké peut correspondre au total HT. Le pied du PDF utilise ces deux méthodes (Total HT, TVA 20 %, Total TTC) et ne somme pas les lignes de désignation. Le rapprochement compare le crédit à `amountTtc()`, donc une prime augmente le montant qui doit tenir dans le reste à pointer.
+
+La liste des factures affiche le HT / TTC généraux. Modifier et supprimer restent disponibles seulement pour la dernière facture impayée de l'entreprise (`latestIdForCompany`). Les lignes plus anciennes gardent des icônes grisées.
 
 L'action PDF (`GET /invoice/{invoice}`) résiste aux fichiers manquants : `InvoiceController@show` appelle `InvoiceService::ensurePdfOnDisk()` avant de retourner `Storage::download()`. Si le fichier attendu (`invoices/{préfixe facture entreprise}{id facture}.pdf`) est absent, le service le reconstruit depuis la base :
 
@@ -152,7 +154,7 @@ Le parser crée un `BankStatementImport` et une `BankStatementLine` par opérati
 
 | Ligne bancaire | Cible | Règles |
 |----------------|-------|--------|
-| Crédit | Une facture | Facture de la même entreprise, sans rapprochement bancaire existant, comparée au crédit via `Invoice::amountTtc()` |
+| Crédit | Une facture | Facture de la même entreprise, sans rapprochement bancaire existant, comparée au crédit via `Invoice::amountTtc()` (sessions plus prime hors cours) |
 | Crédit | Groupe de factures | Au moins deux factures, même école, total TTC à 0,02 EUR près de la ligne bancaire |
 | Débit | Dépense hors note | Dépense de la même entreprise, `expense_report_id` null, sans rapprochement bancaire existant. Les lignes d’une note de frais sont omises : elles ont été payées sur le compte personnel |
 | Débit | Note de frais | Les notes suggérées appartiennent à la même entreprise, sans rapprochement existant, avec statut `validated` ou `paid`. On pointe le **remboursement** de la note. L’interface n’affiche que la mention de la note de frais et son mois, jamais le détail des dépenses |
@@ -179,14 +181,20 @@ Le dérapprochement supprime les lignes de rapprochement de la ligne bancaire. I
 
 ## Soldes et KPIs de trésorerie
 
-`InvoiceDashboardService` construit les KPIs mensuels de l'écran synthèse :
+`InvoiceDashboardService` construit les KPIs mensuels de l'écran synthèse (`/treasury`). `current_year` = `all` utilise l'année civile courante.
 
-- factures émises par `bill_date`, additionnées en TTC avec HT dérivé (`amount / 1.2`) ;
-- factures payées par `paid_at`, additionnées en TTC avec HT dérivé ;
-- travail planifié non facturé depuis la préparation facturation des écoles, calculé HT puis projeté en TTC pour le graphique ;
-- dernier solde bancaire via `BankBalanceService`.
+Cartes de la première ligne : émises, encaissées, **factures à encaisser**, planifié. Les montants passent par `Invoice::amountTtc()` et `amountHt()` (prime incluse).
 
-La formule de la carte de solde (notes `draft` libellées **Soumises**, compte de facturation utilisé même s'il est inactif, `amount` facture stocké) est dans [Dépenses et notes de frais](#carte-de-solde).
+| KPI | Règle |
+|-----|-------|
+| Émises | `bill_date` dans l'année |
+| Encaissées | `paid_at` dans l'année (une facture émise l'an dernier et payée cette année compte ici, pas dans les émises) |
+| À encaisser | Émises **cette année** et `paid_at` encore vide. Indication : « Émises cette année, non encore payées ». Ce n'est **pas** émises moins encaissées : les impayées de l'an dernier sont omises, et les factures de l'an dernier payées cette année gonflent les encaissements sans réduire les émises |
+| Planifié | HT planning non facturé, projeté en TTC (`× 1,2`) pour le graphique |
+
+Le tableau mensuel liste émises, encaissées, heures, taux horaire réel, planifié et solde bancaire. Il ne reprend pas la colonne « à encaisser ».
+
+La formule de la carte de solde (notes `draft` libellées **Soumises**, compte de facturation utilisé même s'il est inactif, factures payées via `amountTtc()`) est dans [Dépenses et notes de frais](#carte-de-solde).
 
 `BankBalanceService` utilise le compte bancaire de facturation actif quand il est configuré. Sinon, il revient au solde d'ouverture annuel `TreasuryBalance` et aux lignes bancaires dédupliquées de l'entreprise.
 
@@ -211,7 +219,9 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 | Import refusé | Le fichier est `.xlsx`, contient les colonnes Date / libellé / débit / crédit et des lignes d'opération |
 | Import bancaire invisible | L'import et le compte sélectionné appartiennent à l'entreprise de l'utilisateur connecté |
 | Ligne encore non rapprochée | La somme rapprochée diffère du montant absolu de plus de 0,02 EUR. Un **reste à pointer** signifie un pointage partiel : continuer avec les factures manquantes. |
-| Facture absente des suggestions | Elle peut déjà avoir un rapprochement bancaire, appartenir à une autre entreprise, un autre client que les factures déjà pointées, ou dépasser le reste à pointer |
+| Facture absente des suggestions | Elle peut déjà avoir un rapprochement bancaire, appartenir à une autre entreprise, un autre client que les factures déjà pointées, ou dépasser le reste à pointer. Le rapprochement utilise `amountTtc()`, qui inclut une prime hors cours |
+| Modifier ou supprimer grisé sur une facture impayée | Seul le dernier id de la série de l'entreprise peut être modifié. Les impayées plus anciennes affichent `invoice_series_locked` |
+| « À encaisser » différent de émises moins encaissées | La carte compte les factures **émises cette année** encore impayées. Les encaissements incluent les paiements d'années antérieures |
 | Note de frais absente des suggestions | Les suggestions incluent seulement les notes `validated` ou `paid`, non rapprochées |
 | Les dépenses d’une note apparaissent au pointage | Elles ne doivent pas. Le débit propose les dépenses hors note (`expense_report_id` null) et le remboursement de la note (mention + mois), pas les lignes payées sur le compte personnel |
 | Nouvelle dépense sur une note déjà validée | `store` fait un `firstOrCreate` du mois et n'exige pas `draft`. La ligne reste modifiable tant que la note n'est pas `paid`. Enregistrer cette modification rouvre la note en `draft` |
@@ -236,7 +246,8 @@ La déduplication des lignes de relevé utilise le compte, la date d'opération,
 | `app/Services/BankStatement/BankReconciliationService.php` | Suggestions, règles de rapprochement, effets de bord |
 | `app/Services/InvoiceService.php` | Chemin PDF facture, régénération et reconstruction des lignes planning/manuelles |
 | `app/Services/BankBalanceService.php` | Résolution des soldes et déduplication des lignes |
-| `app/Services/InvoiceDashboardService.php` | Données mensuelles factures, planifié et banque |
+| `app/Services/InvoiceDashboardService.php` | Données mensuelles factures, à encaisser, planifié et banque |
+| `app/Models/Invoice.php` | Totaux généraux avec prime ; verrou du dernier id de série |
 | `app/Http/Controllers/TreasuryController.php` | Synthèse, dépenses, statut des notes, PDF de note |
 | `app/Models/Expense.php`, `app/Models/ExpenseReport.php` | Lignes hors note et notes mensuelles |
 | `app/Models/BankReconciliation.php` | Lien polymorphe vers factures, dépenses, notes de frais et catégories |

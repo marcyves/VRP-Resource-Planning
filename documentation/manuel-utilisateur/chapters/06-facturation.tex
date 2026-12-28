@@ -66,7 +66,7 @@ Chaque cours du mois est un bloc. L'en-tête tient sur une ligne~: nom du cours,
   Mode Édition → fiche école → section \textbf{Facturation}. Sur le cours, choisissez la date puis \menu{Facturer}.
   L'écran indique le \textbf{périmètre} (nom du cours). La description est préremplie avec ce nom.
   Les montants HT et TTC sont en lecture seule~: ils reprennent les sessions. Le PDF met le \textbf{HT} en prix unitaire et le \textbf{TTC} au pied (TVA 20\,\%, ×\,1{,}2).
-  Le commentaire est facultatif. Enregistrez~: vous revenez sur \texttt{\#billing}.
+  Une \menu{Prime hors cours} facultative ajoute une ligne tarifée sur la même facture (libellé par défaut \menu{Prime}). Laissez le montant vide ou à 0 pour l'omettre. Le commentaire est facultatif. Enregistrez~: vous revenez sur \texttt{\#billing}.
 \end{workflowstep}
 
 Seules les sessions de \emph{ce} cours, pour le mois affiché, sont rattachées. Les autres cours restent non facturés. Le n° enregistré est le préfixe de l'entreprise suivi de l'identifiant de facture. \texttt{invoices.course\_id} mémorise le cours~; une facture de mois entier laisse cette colonne vide.
@@ -98,7 +98,7 @@ Le champ \menu{Commentaire} accepte au plus 2\,000 caractères. Un texte vide n'
   \item Facture électronique~: note complémentaire de code \texttt{AAI}, après les mentions légales. Ce n'est pas une ligne tarifée.
 \end{itemize}
 
-Une facture payée ne se modifie plus, commentaire compris. Tant qu'elle est impayée, enregistrer le commentaire régénère le PDF.
+Seule la \textbf{dernière} facture de la série de l'entreprise peut encore être modifiée ou supprimée, et seulement tant qu'elle est impayée. Une facture plus ancienne reste verrouillée même impayée (continuité de numérotation). Tant que la dernière est impayée, enregistrer le commentaire ou la prime régénère le PDF.
 
 \begin{astuce}[HT ou TTC]
   Saisissez le \textbf{HT} ou le \textbf{TTC}~: l'autre se calcule (TVA 20\,\%). Un montant nul ou négatif est refusé.
@@ -108,7 +108,7 @@ Une facture payée ne se modifie plus, commentaire compris. Tant qu'elle est imp
 
 \subsection{Création depuis la trésorerie}
 
-\menu{Finance → Factures → Créer une facture} exige une école déjà ouverte (session). Sinon le bouton mène à \menu{Facturer}. Le formulaire propose alors un \menu{Périmètre}~: \menu{Tout le mois}, ou un cours de l'école, y compris un cours archivé. Cet écran n'affiche pas les lignes de planning tant que vous n'avez pas ouvert la création depuis \menu{Facturer} un cours. S'il existe des sessions, le montant saisi ici n'est pas celui qui sera enregistré.
+\menu{Finance → Factures → Créer une facture} exige une école déjà ouverte (session). Sinon le bouton mène à \menu{Facturer}. Le formulaire propose alors un \menu{Périmètre}~: \menu{Tout le mois}, ou un cours de l'école, y compris un cours archivé. Cet écran n'affiche pas les lignes de planning tant que vous n'avez pas ouvert la création depuis \menu{Facturer} un cours. S'il existe des sessions, le montant saisi ici n'est pas celui qui sera enregistré. La prime hors cours n'apparaît pas non plus sur cet aperçu vide~: ouvrez la création depuis \menu{Facturer} pour la saisir.
 
 \begin{astuce}
   Changer le périmètre dans la liste ne recalcule pas l'aperçu. Rouvrez la création avec le cours voulu pour contrôler les lignes. L'enregistrement suit le périmètre choisi dans la liste.
@@ -121,7 +121,7 @@ Les factures créées apparaissent dans \menu{Finance → Factures}.
 Sur \texttt{/home}, chaque ligne affiche~:
 
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Facturé TTC}~: somme des factures de l'année courante.
+  \item \textbf{Facturé TTC}~: somme des factures de l'année courante, prime hors cours comprise.
   \item \textbf{Non facturé TTC}~: sessions sans \texttt{invoice\_id}, montant majoré de TVA (×\,1{,}2).
 \end{itemize}
 

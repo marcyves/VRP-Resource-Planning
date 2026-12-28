@@ -8,10 +8,13 @@ Le menu \textbf{Finance} sépare les factures, les dépenses et la banque. La sy
 \menu{Finance → Factures}, puis l'onglet \menu{Synthèse} (\texttt{/treasury}). L'écran combine~:
 
 \begin{itemize}[leftmargin=*]
+  \item des cartes \textbf{émises}, \textbf{encaissées}, \textbf{à encaisser} et \textbf{planifié}~;
   \item un \textbf{histogramme} mensuel (émis, payé, planifié)~;
   \item un \textbf{tableau} des montants TTC par mois~;
   \item le \textbf{dernier solde bancaire} connu.
 \end{itemize}
+
+\menu{À encaisser} compte les factures \textbf{émises cette année} encore impayées. Ce n'est pas le total émis moins le total encaissé~: un paiement d'une facture de l'an dernier augmente les encaissements sans réduire les émissions de l'année.
 
 \screenshot[keepaspectratio]{06-treasury.png}{Synthèse trésorerie — histogramme et tableau mensuel}
 
@@ -20,8 +23,8 @@ La barre \textbf{planifiée} utilise la couleur d'accent \emph{pending} (orange)
 \section{Entrées Finance}
 
 \begin{description}[style=nextline, leftmargin=2.5cm]
-  \item[Factures] Liste filtrable (la recherche porte sur la description, pas sur le commentaire), statut payé/impayé, PDF, bouton \textbf{Émettre e-facture} si SuperPDP est configuré. Le commentaire, s'il existe, s'affiche sous la description. Une facture payée ne s'édite plus. L'édition d'une facture impayée demande le montant \textbf{HT}.
-  \item[Synthèse] Onglet de la liste des factures. Histogramme et totaux TTC (\texttt{/treasury}). Le logo de la barre latérale ouvre cet onglet.
+  \item[Factures] Liste filtrable (la recherche porte sur la description, pas sur le commentaire), statut payé/impayé, PDF, bouton \textbf{Émettre e-facture} si SuperPDP est configuré. Le commentaire et la prime hors cours, s'ils existent, s'affichent sous la description. Les colonnes HT et TTC incluent la prime. Seule la dernière facture impayée de la série peut s'éditer ou se supprimer. L'édition demande le montant \textbf{HT} des sessions.
+  \item[Synthèse] Onglet de la liste des factures. Cartes émises / encaissées / à encaisser, histogramme et totaux TTC (\texttt{/treasury}). Le logo de la barre latérale ouvre cet onglet.
   \item[Catégories] Onglet de la liste des factures (\texttt{/treasury/categories}). Débit et crédit, totaux TTC issus des pointages bancaires, plus les factures émises dans le crédit. Renseigner une catégorie sur une dépense ne change pas ces totaux.
   \item[Dépenses] Menu \menu{Finance}. Notes de frais mensuelles (\texttt{\#expense-reports}) et dépenses hors note (\texttt{\#standalone-expenses}).
   \item[Banque] Menu \menu{Finance}. Banques, comptes, imports de relevés \texttt{.xlsx}.
