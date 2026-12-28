@@ -29,7 +29,7 @@
         <img  class="maintenance-logo" src="/images/VRP.jpeg" alt="VRP" width="200">
             {{ $slot }}
         <footer>
-        &copy; 2024 XDM Consulting - Marc Augier
+        &copy; {{ date('Y') }} XDM Consulting - Marc Augier
         </footer>
     </body>
 </html>

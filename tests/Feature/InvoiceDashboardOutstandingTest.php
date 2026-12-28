@@ -139,7 +139,7 @@ class InvoiceDashboardOutstandingTest extends TestCase
         $this->assertTrue($plannedPos < $rowActivityPos && $rowActivityPos < $projectedPos);
     }
 
-    public function test_company_name_banner_opens_invoice_summary(): void
+    public function test_company_name_banner_opens_home(): void
     {
         $context = $this->makeContext();
 
@@ -148,7 +148,7 @@ class InvoiceDashboardOutstandingTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertBrandOpensTreasury($html, $context['company']->name);
+        $this->assertBrandOpensHome($html, $context['company']->name);
     }
 
     public function test_brand_logo_and_app_name_do_not_open_agenda(): void
@@ -160,10 +160,10 @@ class InvoiceDashboardOutstandingTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertBrandOpensTreasury($html, $context['company']->name);
+        $this->assertBrandOpensHome($html, $context['company']->name);
     }
 
-    private function assertBrandOpensTreasury(string $html, string $companyName): void
+    private function assertBrandOpensHome(string $html, string $companyName): void
     {
         $this->assertTrue(
             (bool) preg_match('/class="app-sidebar__brand"(.*?)class="app-sidebar__nav"/s', $html, $matches),
@@ -171,10 +171,10 @@ class InvoiceDashboardOutstandingTest extends TestCase
         );
 
         $brand = $matches[1];
-        $treasury = e(route('treasury.index'));
+        $home = e(route('home'));
         $planning = e(route('planning.index'));
 
-        $this->assertStringContainsString($treasury, $brand);
+        $this->assertStringContainsString($home, $brand);
         $this->assertStringContainsString('app-sidebar__brand-link', $brand);
         $this->assertStringContainsString($companyName, $brand);
         $this->assertStringNotContainsString($planning, $brand);

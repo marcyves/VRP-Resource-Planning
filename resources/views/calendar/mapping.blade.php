@@ -95,7 +95,7 @@
                                         <option value="">{{ __('messages.no_course') }}</option>
                                         @foreach ($courses as $course)
                                             <option value="{{ $course->id }}" @selected($selectedCourse == $course->id)>
-                                                {{ $course->name }} ({{ number_format($course->rate, 2, ',', ' ') }} €)
+                                                {{ $course->name }} (@money($course->rate))
                                             </option>
                                         @endforeach
                                     </select>

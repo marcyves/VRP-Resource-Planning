@@ -62,7 +62,7 @@
                 <form
                     action="{{ route('treasury.categories.destroy', $category) }}"
                     method="post"
-                    onsubmit="return confirm(@js(__('messages.expense_category_delete_confirm')));"
+                    data-confirm-message="{{ __('messages.expense_category_delete_confirm') }}"
                 >
                     @csrf
                     @method('delete')

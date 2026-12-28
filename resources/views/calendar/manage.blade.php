@@ -76,11 +76,11 @@
                             </td>
                             @if (Auth::user()->getMode() == 'Edit')
                                 <td class="card-actions">
-                                    <form action="{{ route('calendar.reimport', $source) }}" method="POST" onsubmit="return confirm(@js(__('messages.calendar_reimport_confirm')))">
+                                    <form action="{{ route('calendar.reimport', $source) }}" method="POST" data-confirm-message="{{ __('messages.calendar_reimport_confirm') }}">
                                         @csrf
                                         <x-button-secondary type="submit">{{ __('messages.reimport') }}</x-button-secondary>
                                     </form>
-                                    <form action="{{ route('calendar.destroy', $source) }}" method="POST" onsubmit="return confirm(@js(__('messages.calendar_delete_confirm')))">
+                                    <form action="{{ route('calendar.destroy', $source) }}" method="POST" data-confirm-message="{{ __('messages.calendar_delete_confirm') }}">
                                         @csrf
                                         @method('DELETE')
                                         <x-button-danger type="submit">{{ __('messages.delete_import') }}</x-button-danger>

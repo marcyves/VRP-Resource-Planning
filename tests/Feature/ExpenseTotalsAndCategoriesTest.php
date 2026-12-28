@@ -44,7 +44,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
             ->get(route('treasury.expenses.index'))
             ->assertOk()
             ->assertSee(__('messages.expense_report_annual_total'), false)
-            ->assertSee('200.00€', false)
+            ->assertSee('200,00 €', false)
             ->assertSee('data-expense-header', false)
             ->assertSee('data-expense-report-annual-total', false)
             ->assertSee('name="current_year"', false)
@@ -59,7 +59,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
         $header = $this->expenseHeaderMarkup($html);
         $this->assertStringContainsString('name="current_year"', $header);
         $this->assertStringContainsString(__('messages.expense_report_annual_total'), $header);
-        $this->assertStringContainsString('200.00€', $header);
+        $this->assertStringContainsString('200,00 €', $header);
         $this->assertStringContainsString('data-expense-report-annual-total', $header);
         $this->assertStringContainsString('var(--rune-duotone-primary, #00236f)', $header);
         $this->assertStringNotContainsString('40.00€', $header);
@@ -89,7 +89,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
                 ->assertOk()
                 ->getContent()
         );
-        $this->assertStringContainsString('200.00€', $header2026);
+        $this->assertStringContainsString('200,00 €', $header2026);
         $this->assertStringNotContainsString('50.00€', $header2026);
         $this->assertStringNotContainsString('250.00€', $header2026);
         $this->assertStringNotContainsString('240.00€', $header2026);
@@ -101,7 +101,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
                 ->assertOk()
                 ->getContent()
         );
-        $this->assertStringContainsString('50.00€', $header2025);
+        $this->assertStringContainsString('50,00 €', $header2025);
         $this->assertStringNotContainsString('200.00€', $header2025);
         $this->assertStringNotContainsString('120.00€', $header2025);
         $this->assertStringNotContainsString('80.00€', $header2025);
@@ -113,7 +113,7 @@ class ExpenseTotalsAndCategoriesTest extends TestCase
                 ->assertOk()
                 ->getContent()
         );
-        $this->assertStringContainsString('250.00€', $headerAll);
+        $this->assertStringContainsString('250,00 €', $headerAll);
         $this->assertStringNotContainsString('240.00€', $headerAll);
         $this->assertStringNotContainsString('290.00€', $headerAll);
     }

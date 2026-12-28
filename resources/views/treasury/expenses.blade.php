@@ -95,7 +95,7 @@
                             <form class="inline-form" action="{{ route('treasury.expenses.edit', $expense) }}" method="get">
                                 <x-button-edit />
                             </form>
-                            <form class="inline-form" action="{{ route('treasury.expenses.destroy', $expense) }}" method="post" onsubmit="return confirm(@js(__('messages.expense_cancel_confirm')))">
+                            <form class="inline-form" action="{{ route('treasury.expenses.destroy', $expense) }}" method="post" data-confirm-message="{{ __('messages.expense_cancel_confirm') }}">
                                 @csrf
                                 @method('delete')
                                 <x-button-delete :label="__('messages.expense_cancel')" />

@@ -38,7 +38,7 @@
                     </div>
                     @if ($bank->accounts->isEmpty())
                         <div class="bank-manage-actions">
-                            <form action="{{ route('treasury.bank.banks.destroy', $bank) }}" method="post" onsubmit="return confirm(@js(__('messages.delete_confirm_title')));">
+                            <form action="{{ route('treasury.bank.banks.destroy', $bank) }}" method="post" data-confirm-message="{{ __('messages.delete_confirm_title') }}">
                                 @csrf
                                 @method('delete')
                                 <x-button-secondary type="submit" class="btn--compact">{{ __('messages.bank_delete') }}</x-button-secondary>
@@ -166,7 +166,7 @@
                                 <x-rune-icon name="edit" :size="18" />
                             </button>
                             @if ($bank->accounts->isEmpty())
-                                <form action="{{ route('treasury.bank.banks.destroy', $bank) }}" method="post" onsubmit="return confirm(@js(__('messages.delete_confirm_title')));">
+                                <form action="{{ route('treasury.bank.banks.destroy', $bank) }}" method="post" data-confirm-message="{{ __('messages.delete_confirm_title') }}">
                                     @csrf
                                     @method('delete')
                                     <x-button-delete :label="__('messages.bank_delete')" />
@@ -216,7 +216,7 @@
                                     @endif
                                 </div>
                                 @if (Auth::user()->getMode() == 'Edit')
-                                    <form action="{{ route('treasury.bank.accounts.destroy', $account) }}" method="post" class="bank-account-card__delete" onsubmit="return confirm(@js($account->imports_count > 0 ? __('messages.bank_account_delete_confirm') : __('messages.delete_confirm_title')));">
+                                    <form action="{{ route('treasury.bank.accounts.destroy', $account) }}" method="post" class="bank-account-card__delete" data-confirm-message="{{ $account->imports_count > 0 ? __('messages.bank_account_delete_confirm') : __('messages.delete_confirm_title') }}">
                                         @csrf
                                         @method('delete')
                                         <x-button-delete :label="__('messages.bank_account_delete')" />
@@ -429,7 +429,7 @@
                                 <td class="bank-import-actions">
                                     <a class="btn btn-secondary btn--compact" href="{{ route('treasury.bank.imports.show', $import) }}">{{ __('messages.open') }}</a>
                                     @if (Auth::user()->getMode() == 'Edit')
-                                        <form action="{{ route('treasury.bank.imports.destroy', $import) }}" method="post" onsubmit="return confirm(@js(__('messages.bank_import_delete_confirm')));">
+                                        <form action="{{ route('treasury.bank.imports.destroy', $import) }}" method="post" data-confirm-message="{{ __('messages.bank_import_delete_confirm') }}">
                                             @csrf
                                             @method('delete')
                                             <x-button-secondary type="submit" class="btn--compact">{{ __('messages.delete') }}</x-button-secondary>

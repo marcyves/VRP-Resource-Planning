@@ -110,9 +110,9 @@
                                     <td class="billing-col-hours money">
                                         <span class="billing-hours-badge {{ $schedule['duration'] != $schedules['duration'] ? 'billing-hours-badge--warning' : '' }}">
                                             @if ($schedule['billable_rate'] != 1)
-                                                ({{ number_format($schedule['billable_rate'], 2) }})
+                                                (@money($schedule['billable_rate']))
                                             @endif
-                                            {{ number_format($schedule['duration'], 1) }} h
+                                            {{ number_format($schedule['duration'], 1, ',', ' ') }} h
                                         </span>
                                     </td>
                                     <td class="billing-col-money money">@money($schedule['gain'])</td>
@@ -131,16 +131,16 @@
                 </div>
 
                 <div class="total-line billing-course-total">
-                    <span>{{ __('messages.time_worked') }}: {{ number_format($schedules['hours'], 2) }} {{ __('messages.hours') }}</span>
-                    <span>{{ __('messages.total') }}: {{ number_format($schedules['gain'], 2) }} € HT / {{ number_format($schedules['gain'] * 1.2, 2) }} € TTC</span>
+                    <span>{{ __('messages.time_worked') }}: {{ number_format($schedules['hours'], 2, ',', ' ') }} {{ __('messages.hours') }}</span>
+                    <span>{{ __('messages.total') }}: @money($schedules['gain']) HT / @money($schedules['gain'] * 1.2) TTC</span>
                 </div>
             </section>
         @endforeach
 
         <footer class="billing-school-footer">
             <div class="billing-school-footer__totals">
-                <span>{{ __('messages.total_time_worked') }}: {{ number_format($billingData['hours'], 2) }} {{ __('messages.hours') }}</span>
-                <span>{{ __('messages.school_total') }}: {{ number_format($billingData['gain'], 2) }} € HT / {{ number_format($billingData['gain'] * 1.2, 2) }} € TTC</span>
+                <span>{{ __('messages.total_time_worked') }}: {{ number_format($billingData['hours'], 2, ',', ' ') }} {{ __('messages.hours') }}</span>
+                <span>{{ __('messages.school_total') }}: @money($billingData['gain']) HT / @money($billingData['gain'] * 1.2) TTC</span>
             </div>
 
             @if (Auth::user()->getMode() == 'Edit')
@@ -176,13 +176,13 @@
 
         <div class="planning-summary">
             <div class="planning-summary-item">
-                {{ __('messages.time_worked') }} = {{ number_format($monthlyHours, 2) }} {{ __('messages.hours') }}
+                {{ __('messages.time_worked') }} = {{ number_format($monthlyHours, 2, ',', ' ') }} {{ __('messages.hours') }}
             </div>
             <div class="planning-summary-item">
-                {{ __('messages.monthly_gain') }} = {{ number_format($monthlyGain, 2) }} €
+                {{ __('messages.monthly_gain') }} = @money($monthlyGain)
             </div>
             <div class="planning-summary-item">
-                {{ __('messages.hour_rate') }} = @if ($monthlyHours > 0) {{ number_format($monthlyGain / $monthlyHours, 2) }} @else 0 @endif €
+                {{ __('messages.hour_rate') }} = @if ($monthlyHours > 0) @money($monthlyGain / $monthlyHours) @else @money(0) @endif
             </div>
         </div>
     @endif

@@ -67,11 +67,11 @@
                         <div class="invoice-table__comment">{{ $bill->comment }}</div>
                     @endif
                     @if ($bill->hasBonus())
-                        <div class="invoice-table__bonus">{{ $bill->bonusLabel() }} · @money($bill->bonusAmountTtc()) €</div>
+                        <div class="invoice-table__bonus">{{ $bill->bonusLabel() }} · @money($bill->bonusAmountTtc())</div>
                     @endif
                 </td>
-                <td class="money">@money($bill->amountHt()) €</td>
-                <td class="money">@money($bill->amountTtc()) €</td>
+                <td class="money">@money($bill->amountHt())</td>
+                <td class="money">@money($bill->amountTtc())</td>
                 <td class="date">
                     @if($bill->bill_date)
                         {{ $bill->bill_date }}

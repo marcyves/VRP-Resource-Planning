@@ -103,3 +103,27 @@
     font-weight: 600;
     color: var(--text-heading);
 }
+
+/* Generic confirmation dialog (x-confirm-dialog), same tokens as the
+   planning native dialog. */
+.confirm-dialog {
+    width: min(28rem, calc(100vw - 2rem));
+    padding: 0;
+    border: var(--border-standard);
+    border-radius: var(--rounded-md);
+    background: var(--modal-content-bg);
+    color: var(--text-body);
+    box-shadow: var(--shadow-lg);
+}
+
+.confirm-dialog::backdrop {
+    background-color: var(--modal-backdrop);
+}
+
+.confirm-dialog .profile-modal-form {
+    padding: 1.25rem;
+}
+
+.confirm-dialog .form-actions {
+    margin-top: 1rem;
+}

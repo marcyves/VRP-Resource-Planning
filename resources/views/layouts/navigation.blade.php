@@ -6,7 +6,7 @@
     @php
         $brandHome = Auth::user()->isSuperAdmin()
             ? route('super-admin.companies.index')
-            : route('treasury.index');
+            : route('home');
         $brandLabel = Auth::user()->isSuperAdmin()
             ? config('app.name')
             : trim(config('app.name').' '.(Auth::user()->company?->name ?? ''));

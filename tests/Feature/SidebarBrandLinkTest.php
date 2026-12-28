@@ -19,7 +19,7 @@ class SidebarBrandLinkTest extends TestCase
         $this->seed(StatusSeeder::class);
     }
 
-    public function test_tenant_brand_is_a_single_link_to_invoice_summary(): void
+    public function test_tenant_brand_is_a_single_link_to_home(): void
     {
         $company = Company::factory()->create(['name' => 'XDM Consulting']);
         $user = User::factory()->create([
@@ -34,9 +34,9 @@ class SidebarBrandLinkTest extends TestCase
             ->getContent();
 
         $brand = $this->brandMarkup($html);
-        $treasury = e(route('treasury.index'));
+        $home = e(route('home'));
 
-        $this->assertStringContainsString('href="'.$treasury.'" class="app-sidebar__brand-link"', $brand);
+        $this->assertStringContainsString('href="'.$home.'" class="app-sidebar__brand-link"', $brand);
         $this->assertStringContainsString('XDM Consulting', $brand);
         $this->assertStringContainsString(e(config('app.name')), $brand);
         $this->assertSame(1, substr_count($brand, 'href="'));
@@ -44,7 +44,7 @@ class SidebarBrandLinkTest extends TestCase
         $this->assertStringNotContainsString(e(route('company.show')), $brand);
     }
 
-    public function test_following_the_company_name_opens_synthese_not_agenda(): void
+    public function test_following_the_company_name_opens_home_not_agenda(): void
     {
         $company = Company::factory()->create(['name' => 'Atelier Bandeau']);
         $user = User::factory()->create([
@@ -61,15 +61,11 @@ class SidebarBrandLinkTest extends TestCase
         $this->assertTrue(
             (bool) preg_match('/href="([^"]+)" class="app-sidebar__brand-link"/', $this->brandMarkup($html), $matches)
         );
-        $this->assertSame(route('treasury.index'), html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'));
+        $this->assertSame(route('home'), html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'));
 
         $this->actingAs($user)
             ->get($matches[1])
-            ->assertOk()
-            ->assertSee(__('messages.summary'), false)
-            ->assertSee(__('messages.invoice_dashboard_title', ['year' => now()->year]), false)
-            ->assertSee('module-tabs', false)
-            ->assertSee('invoice-dashboard', false);
+            ->assertOk();
     }
 
     public function test_super_admin_brand_still_opens_companies(): void

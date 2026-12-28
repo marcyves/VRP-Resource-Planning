@@ -708,7 +708,7 @@ class TreasuryController extends Controller
             $totalTtc += $expense->amountTtc();
             $taxLabel = $expense->vatIsNonRecoverable()
                 ? __('messages.vat_non_recoverable_short')
-                : number_format($expense->taxRate(), 2, ',', ' ').'%';
+                : number_format($expense->taxRate(), 2, ',', ' ').' %';
             $pdf->Cell(22, 6, Carbon::parse($expense->expense_date)->format('d/m/Y'), 1);
             $pdf->Cell(55, 6, $expense->label, 1);
             $pdf->Cell(32, 6, $expense->category, 1);
@@ -729,6 +729,6 @@ class TreasuryController extends Controller
 
     private function formatPdfMoney(float|int|string|null $amount): string
     {
-        return number_format((float) $amount, 2, ',', ' ').' €';
+        return \App\Support\Money::format($amount);
     }
 }

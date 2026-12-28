@@ -66,7 +66,7 @@ class SchoolHomeBudgetTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertSee($context['school']->name, false)
-            ->assertSee('240.00€', false);
+            ->assertSee('240,00 €', false);
     }
 
     public function test_get_schools_and_budget_sums_invoices_without_grouping_schools(): void

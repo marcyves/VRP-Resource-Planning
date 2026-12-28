@@ -16,7 +16,7 @@
                 {{ __('messages.bank_match_invoice_group_option', [
                     'client' => $group->school?->name ?? '—',
                     'count' => $group->invoices->count(),
-                    'amount' => number_format($group->total, 2, ',', ' '),
+                    'amount' => \App\Support\Money::amount($group->total),
                 ]) }}
                 — {{ $group->invoices->pluck('id')->implode(', ') }}
             </option>

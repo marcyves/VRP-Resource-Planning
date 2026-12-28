@@ -1,3 +1,3 @@
 <footer>
-&copy; 2024 Marc Augier
+&copy; {{ date('Y') }} Marc Augier
 </footer>
