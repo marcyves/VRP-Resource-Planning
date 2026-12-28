@@ -291,6 +291,21 @@
     font-size: 1.375rem;
 }
 
+/* The four summary cards share one size, whatever their content */
+.invoice-dashboard-kpis__row--invoices {
+    grid-auto-rows: 1fr;
+}
+
+.invoice-dashboard-kpis__row--invoices .invoice-metric {
+    height: 100%;
+    grid-template-rows: minmax(2.6em, auto) auto 1fr;
+    align-content: start;
+}
+
+.invoice-dashboard-kpis__row--invoices .invoice-metric__hint {
+    align-self: end;
+}
+
 .treasury-summary-actions {
     display: flex;
     flex-wrap: wrap;
