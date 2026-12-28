@@ -205,7 +205,7 @@ return [
     'inactive_groups' => 'Inactive groups',
     'groups_course_help' => 'Active groups linked to this course. A group can be linked to several courses. Archive to hide from planning; trash removes the link.',
     'groups_available_help' => 'Active company groups that can be shared across courses. Use the arrow to attach one to this course.',
-    'groups_index_help' => 'Catalog of your groups. To create one, open a course first (Schools → course → New group). To attach an existing group, open the course page → Available groups.',
+    'groups_index_help' => 'Catalog of your groups. Create one with the “New group” form at the bottom of this page, then attach it to a course from the course page → Available groups.',
     'school_groups_help' => 'Groups linked to courses at this school. To create one, open a course then “New group”.',
     'inactive_groups_on_course' => 'Archived groups (still linked to this course)',
     'inactive_groups_on_course_help' => 'These groups remain linked to the course but are hidden from planning. Reactivate them to schedule new sessions.',

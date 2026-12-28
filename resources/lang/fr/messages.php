@@ -36,7 +36,7 @@ return [
     'groups_available' => 'Groupes disponibles',
     'groups_course_help' => 'Groupes actifs rattachés à ce cours. Un groupe peut être lié à plusieurs cours. Archive pour masquer du planning ; la corbeille retire le lien.',
     'groups_available_help' => 'Groupes actifs de votre entreprise, utilisables sur plusieurs cours. Cliquez sur la flèche pour les rattacher à ce cours.',
-    'groups_index_help' => 'Catalogue de vos groupes. Pour en créer un, ouvrez d’abord un cours (Écoles → cours → Nouveau groupe). Pour rattacher un groupe existant, ouvrez la fiche du cours → Groupes disponibles.',
+    'groups_index_help' => 'Catalogue de vos groupes. Créez-en un avec le formulaire « Nouveau groupe » en bas de cette page, puis rattachez-le à un cours depuis sa fiche → Groupes disponibles.',
     'school_groups_help' => 'Groupes rattachés aux cours de cette école. Pour en créer un, ouvrez un cours puis « Nouveau groupe ».',
     'inactive_groups_on_course' => 'Groupes archivés (toujours liés à ce cours)',
     'inactive_groups_on_course_help' => 'Ces groupes restent liés au cours mais sont masqués du planning. Réactivez-les pour planifier de nouvelles sessions.',
