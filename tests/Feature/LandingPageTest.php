@@ -18,25 +18,26 @@ class LandingPageTest extends TestCase
             ->assertSee(__('messages.landing_skip_content'), false)
             ->assertSee('btn btn-primary', false)
             ->assertSee('marketing-brand__name', false)
-            ->assertSee('images/VRP-login.jpg', false)
-            ->assertSee('images/landing-agenda.jpg', false)
-            ->assertSee('images/landing-treasury.jpg', false)
+            ->assertSee('landing-demo', false)
+            ->assertDontSee('images/VRP-login.jpg', false)
             ->assertDontSee('marketing-brand__logo', false)
-            ->assertDontSee(__('messages.landing_eyebrow'), false);
+            ->assertSee(__('messages.landing_eyebrow'), false);
     }
 
-    public function test_welcome_page_starts_with_illustration_hero(): void
+    public function test_welcome_page_starts_with_product_hero(): void
     {
         $html = $this->get(route('welcome'))->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression(
-            '/id="main-content"[^>]*>\s*<section class="marketing-hero"/',
+            '/id="main-content"[^>]*>\s*<div class="landing-v2">\s*<section class="marketing-hero landing-hero"/',
             $html
         );
 
-        preg_match('/<section class="marketing-hero".*?(?=<section )/s', $html, $hero);
+        preg_match('/<section class="marketing-hero landing-hero".*?(?=<section )/s', $html, $hero);
         $this->assertNotEmpty($hero);
-        $this->assertStringContainsString('images/VRP-login.jpg', $hero[0]);
+        $this->assertStringContainsString('landing-demo', $hero[0]);
+        $this->assertStringContainsString('aria-hidden="true"', $hero[0]);
+        $this->assertStringNotContainsString('VRP-login.jpg', $hero[0]);
         $this->assertStringContainsString(e(__('messages.landing_title')), $hero[0]);
         $this->assertStringContainsString(__('messages.landing_trial_cta'), $hero[0]);
         $this->assertStringNotContainsString('landing-agenda.jpg', $hero[0]);
@@ -54,18 +55,22 @@ class LandingPageTest extends TestCase
     {
         $this->get(route('welcome'))
             ->assertOk()
-            ->assertSee('id="fonctionnalites"', false)
             ->assertSee('id="captures"', false)
+            ->assertSee('id="fonctionnalites"', false)
+            ->assertSee(__('messages.landing_discover_features'), false)
+            ->assertSee(__('messages.landing_stage_agenda'), false)
+            ->assertSee(__('messages.landing_stage_treasury'), false)
+            ->assertSee(e(__('messages.landing_screens_title')), false)
+            ->assertSee(__('messages.landing_sectors_title'), false)
+            ->assertSee(__('messages.landing_personas_title'), false)
+            ->assertSee(e(__('messages.landing_faq_title')), false)
+            ->assertSee(__('messages.landing_faq_data_q'), false)
             ->assertSee('id="tarifs"', false)
             ->assertSee('id="a-propos"', false)
             ->assertSee(__('messages.landing_nav_features'), false)
             ->assertSee(__('messages.landing_nav_pricing'), false)
             ->assertSee(__('messages.landing_nav_about'), false)
             ->assertSee(__('messages.landing_trial_cta'), false)
-            ->assertSee(__('messages.landing_discover_features'), false)
-            ->assertSee(__('messages.landing_stage_agenda'), false)
-            ->assertSee(__('messages.landing_stage_treasury'), false)
-            ->assertSee(e(__('messages.landing_screens_title')), false)
             ->assertSee(__('messages.landing_compare_title'), false)
             ->assertSee(__('messages.landing_steps_title'), false)
             ->assertSeeText(__('messages.landing_feature_planning_title'))
@@ -75,7 +80,7 @@ class LandingPageTest extends TestCase
             ->assertSeeText(__('messages.landing_feature_profiles_title'))
             ->assertSeeText(__('messages.landing_feature_secure_title'))
             ->assertSee('marketing-features__grid', false)
-            ->assertSee('marketing-pricing__offer', false)
+            ->assertSee('landing-price', false)
             ->assertSee('data-landing-cta="register"', false)
             ->assertSee('data-landing-cta="login"', false)
             ->assertSee('data-landing-cta="pricing"', false)
@@ -156,12 +161,12 @@ class LandingPageTest extends TestCase
         $this->withSession(['locale' => 'en'])
             ->get(route('welcome'))
             ->assertOk()
-            ->assertSee('Invoice the work already on the agenda', false);
+            ->assertSee('Invoice straight from your calendar', false);
 
         $this->withSession(['locale' => 'it'])
             ->get(route('welcome'))
             ->assertOk()
-            ->assertSee(e('Fatturate il lavoro già sull\'agenda'), false);
+            ->assertSee(e('Fatturate direttamente dalla vostra agenda'), false);
     }
 
     public function test_login_page_can_be_rendered(): void
