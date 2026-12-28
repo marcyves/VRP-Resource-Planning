@@ -125,6 +125,8 @@ class InvoiceDashboardOutstandingTest extends TestCase
             ->assertSee(route('treasury.invoices.index', ['payment' => 'unpaid']), false)
             ->assertSee(route('treasury.expenses.create'), false)
             ->assertSee(__('messages.expense_create'), false)
+            ->assertSee('invoice-dashboard__annual', false)
+            ->assertSee(__('messages.invoice_dashboard_annual_detail'), false)
             ->assertSee('var(--rune-duotone-primary', false)
             ->getContent();
 

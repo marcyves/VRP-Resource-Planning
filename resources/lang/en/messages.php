@@ -974,4 +974,5 @@ return [
     'delete_school_confirm' => 'Permanently delete this school?',
     'manual_invoice' => 'Manual invoice',
     'invoice_dashboard_outstanding_link' => 'View outstanding invoices',
+    'invoice_dashboard_annual_detail' => 'Annual detail: projected budget, hours, chart and monthly table',
 ];

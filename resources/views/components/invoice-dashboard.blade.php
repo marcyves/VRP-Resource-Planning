@@ -61,6 +61,14 @@
                 <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_bank_hint') }}</p>
             </article>
         </div>
+    </div>
+
+    {{ $slot }}
+
+    <details class="invoice-dashboard__annual">
+        <summary class="invoice-dashboard__annual-summary">{{ __('messages.invoice_dashboard_annual_detail') }}</summary>
+        <div class="invoice-dashboard__annual-body">
+            <div class="invoice-dashboard-kpis">
         <div class="invoice-dashboard-kpis__row invoice-dashboard-kpis__row--activity">
             <article class="invoice-metric invoice-metric--projected">
                 <p class="invoice-metric__title">
@@ -100,9 +108,7 @@
                 <p class="invoice-metric__hint">{{ __('messages.invoice_dashboard_rate_hint') }}</p>
             </article>
         </div>
-    </div>
-
-    {{ $slot }}
+            </div>
 
     <div class="invoice-dashboard__chart">
         <h4 class="invoice-dashboard__chart-title">{{ __('messages.invoice_dashboard_monthly_chart') }}</h4>
@@ -220,4 +226,6 @@
             </tfoot>
         </table>
     </div>
+        </div>
+    </details>
 </section>

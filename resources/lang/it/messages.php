@@ -624,4 +624,5 @@ return [
     'delete_school_confirm' => 'Eliminare definitivamente questa scuola?',
     'manual_invoice' => 'Fattura manuale',
     'invoice_dashboard_outstanding_link' => 'Vedi le fatture da incassare',
+    'invoice_dashboard_annual_detail' => 'Dettaglio annuale: budget previsto, ore, grafico e tabella mensile',
 ];

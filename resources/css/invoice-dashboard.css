@@ -314,3 +314,53 @@
         justify-content: center;
     }
 }
+
+/* Annual detail folded by default: control first, analysis on demand */
+.invoice-dashboard__annual {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--rounded-xl);
+    background: var(--surface-container-lowest);
+}
+
+.invoice-dashboard__annual-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: var(--spacing-3) var(--spacing-4);
+    font-weight: 700;
+    color: var(--text-heading);
+    cursor: pointer;
+    list-style: none;
+}
+
+.invoice-dashboard__annual-summary::-webkit-details-marker {
+    display: none;
+}
+
+.invoice-dashboard__annual-summary::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+}
+
+.invoice-dashboard__annual[open] .invoice-dashboard__annual-summary::after {
+    transform: rotate(-135deg);
+}
+
+.invoice-dashboard__annual-summary:focus-visible {
+    outline: none;
+    border-radius: var(--rounded-xl);
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.invoice-dashboard__annual-body {
+    display: grid;
+    gap: var(--spacing-6);
+    padding: 0 var(--spacing-4) var(--spacing-4);
+}
