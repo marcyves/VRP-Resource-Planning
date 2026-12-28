@@ -270,3 +270,97 @@
         min-width: 56rem;
     }
 }
+
+/* TTC-first KPI cards, outstanding card is a link */
+.invoice-metric--link {
+    color: inherit;
+    text-decoration: none;
+    min-height: 44px;
+}
+
+.invoice-metric--link:hover {
+    border-color: var(--brand-accent);
+}
+
+.invoice-metric--link:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.invoice-dashboard-kpis__row--invoices .invoice-metric__value {
+    font-size: 1.375rem;
+}
+
+.treasury-summary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+}
+
+.treasury-summary-actions .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+@media (max-width: 640px) {
+    .invoice-dashboard-kpis__row--invoices,
+    .invoice-dashboard-kpis__row--activity {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .treasury-summary-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+/* Annual detail folded by default: control first, analysis on demand */
+.invoice-dashboard__annual {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--rounded-xl);
+    background: var(--surface-container-lowest);
+}
+
+.invoice-dashboard__annual-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: var(--spacing-3) var(--spacing-4);
+    font-weight: 700;
+    color: var(--text-heading);
+    cursor: pointer;
+    list-style: none;
+}
+
+.invoice-dashboard__annual-summary::-webkit-details-marker {
+    display: none;
+}
+
+.invoice-dashboard__annual-summary::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+}
+
+.invoice-dashboard__annual[open] .invoice-dashboard__annual-summary::after {
+    transform: rotate(-135deg);
+}
+
+.invoice-dashboard__annual-summary:focus-visible {
+    outline: none;
+    border-radius: var(--rounded-xl);
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.invoice-dashboard__annual-body {
+    display: grid;
+    gap: var(--spacing-6);
+    padding: 0 var(--spacing-4) var(--spacing-4);
+}

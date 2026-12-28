@@ -96,7 +96,7 @@ class InvoiceDashboardOutstandingTest extends TestCase
         );
     }
 
-    public function test_synthese_renders_outstanding_card_after_collected_on_first_row(): void
+    public function test_synthese_renders_outstanding_card_first_and_clickable(): void
     {
         $year = 2026;
         $context = $this->makeContext();
@@ -122,6 +122,11 @@ class InvoiceDashboardOutstandingTest extends TestCase
             ->assertSee('invoice-dashboard-kpis__row--invoices', false)
             ->assertSee('invoice-dashboard-kpis__row--activity', false)
             ->assertSee('invoice-metric--outstanding', false)
+            ->assertSee(route('treasury.invoices.index', ['payment' => 'unpaid']), false)
+            ->assertSee(route('treasury.expenses.create'), false)
+            ->assertSee(__('messages.expense_create'), false)
+            ->assertSee('invoice-dashboard__annual', false)
+            ->assertSee(__('messages.invoice_dashboard_annual_detail'), false)
             ->assertSee('var(--rune-duotone-primary', false)
             ->getContent();
 
@@ -135,8 +140,16 @@ class InvoiceDashboardOutstandingTest extends TestCase
         $this->assertNotFalse($collectedPos);
         $this->assertNotFalse($outstandingPos);
         $this->assertNotFalse($plannedPos);
-        $this->assertTrue($rowInvoicesPos < $collectedPos && $collectedPos < $outstandingPos && $outstandingPos < $plannedPos);
+        // TTC-first control screen: outstanding leads, then collected/planned.
+        $this->assertTrue($rowInvoicesPos < $outstandingPos && $outstandingPos < $collectedPos && $collectedPos < $plannedPos);
         $this->assertTrue($plannedPos < $rowActivityPos && $rowActivityPos < $projectedPos);
+
+        // Closing balance is raised above the annual chart/table detail.
+        $balancePos = strpos($html, 'id="treasury-balance"');
+        $chartPos = strpos($html, 'invoice-dashboard__chart');
+        $this->assertNotFalse($balancePos);
+        $this->assertNotFalse($chartPos);
+        $this->assertTrue($balancePos < $chartPos);
     }
 
     public function test_company_name_banner_opens_home(): void

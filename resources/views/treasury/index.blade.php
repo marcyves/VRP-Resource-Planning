@@ -5,11 +5,15 @@
 
     <x-treasury-module-tabs active="summary" />
 
+    <p class="page-toolbar__actions treasury-summary-actions">
+        <a class="btn btn-primary" href="{{ route('treasury.expenses.create') }}">{{ __('messages.expense_create') }}</a>
+        <a class="btn btn-secondary" href="{{ route('treasury.invoices.index', ['payment' => 'unpaid']) }}">{{ __('messages.invoice_dashboard_outstanding_link') }}</a>
+    </p>
+
     <x-invoice-dashboard
         :dashboard="$dashboard"
         :show-year-note="$current_year === 'all'"
-    />
-
+    >
     <section id="treasury-balance">
         <div class="treasury-summary-grid">
             <article class="treasury-summary-card--wide">
@@ -51,4 +55,5 @@
             </article>
         </div>
     </section>
+    </x-invoice-dashboard>
 </x-app-layout>
