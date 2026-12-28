@@ -13,9 +13,7 @@
         $school_id = $school->id;
     @endphp
 
-    @if ($panel !== 'billing')
-        <x-school-detail-tabs :school="$school" :panel="$panel" />
-    @endif
+    <x-school-detail-tabs :school="$school" :panel="$panel" />
 
     <div class="school-details-grid">
         @if ($panel === 'courses')

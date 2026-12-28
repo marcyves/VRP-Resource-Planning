@@ -109,4 +109,27 @@ class SchoolContextTest extends TestCase
             ->assertDontSee('Parc.', false)
             ->assertDontSee(__('messages.school_context_mentoring'), false);
     }
+
+    public function test_billing_is_a_full_tab_and_tabs_stay_visible_on_billing_panel(): void
+    {
+        config(['app.locale' => 'fr']);
+
+        $user = User::factory()->create(['company_id' => $this->companyId]);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
+
+        $billingUrl = route('school.show', $school).'?panel=billing';
+
+        $this->actingAs($user)
+            ->get(route('school.show', $school))
+            ->assertOk()
+            ->assertSee($billingUrl, false)
+            ->assertSee(__('messages.billing'), false);
+
+        $this->actingAs($user)
+            ->get($billingUrl)
+            ->assertOk()
+            ->assertSee('module-tabs', false)
+            ->assertSee($billingUrl, false)
+            ->assertSee(route('school.show', $school).'?panel=courses', false);
+    }
 }
