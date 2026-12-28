@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Utility\Tools;
 use App\Models\Group;
+use App\Models\Invoice;
+use App\Models\Planning;
 use App\Models\School;
 use App\Services\ElectronicInvoicing\ElectronicInvoiceService;
 use Illuminate\Http\Request;
@@ -211,6 +213,7 @@ class SchoolController extends Controller
         }
 
         $electronicInvoicingEnabled = $electronicInvoiceService->enabledForCompany(Auth::user()->company);
+        $schoolSummary = $this->schoolSummary($school);
 
         return view('school.show', compact(
             'school',
@@ -233,6 +236,7 @@ class SchoolController extends Controller
             'inactiveGroups',
             'occurences',
             'electronicInvoicingEnabled',
+            'schoolSummary',
         ));
     }
 
@@ -384,5 +388,54 @@ class SchoolController extends Controller
         }
 
         return $rule;
+    }
+
+    /**
+     * Compact state of the client relationship shown on every school panel:
+     * unbilled past sessions, outstanding invoices, next session.
+     * Amounts are TTC-first with HT secondary, per Marc's usage.
+     *
+     * @return array{unbilled_sessions: int, unbilled_ttc: float, unbilled_ht: float, outstanding_count: int, outstanding_ttc: float, outstanding_ht: float, next_session: ?object}
+     */
+    private function schoolSummary(School $school): array
+    {
+        $unbilled = Planning::query()
+            ->join('courses', 'courses.id', '=', 'plannings.course_id')
+            ->where('courses.school_id', $school->id)
+            ->where(function ($query) {
+                $query->whereNull('plannings.invoice_id')
+                    ->orWhere('plannings.invoice_id', '');
+            })
+            ->where('plannings.begin', '<=', now())
+            ->select(['plannings.begin', 'plannings.end', 'plannings.billable_rate', 'courses.rate'])
+            ->get();
+
+        $unbilledHt = $unbilled->sum(
+            fn ($event) => Tools::planningGain($event->begin, $event->end, $event->rate, $event->billable_rate)
+        );
+
+        $outstanding = Invoice::query()
+            ->where('school_id', $school->id)
+            ->where('company_id', $school->company_id)
+            ->whereNull('paid_at')
+            ->get();
+
+        $nextSession = Planning::query()
+            ->join('courses', 'courses.id', '=', 'plannings.course_id')
+            ->where('courses.school_id', $school->id)
+            ->where('plannings.begin', '>', now())
+            ->orderBy('plannings.begin')
+            ->select(['plannings.begin', 'courses.name as course_name'])
+            ->first();
+
+        return [
+            'unbilled_sessions' => $unbilled->count(),
+            'unbilled_ht' => round($unbilledHt, 2),
+            'unbilled_ttc' => Tools::amountTtcFromHt($unbilledHt),
+            'outstanding_count' => $outstanding->count(),
+            'outstanding_ht' => round($outstanding->sum(fn (Invoice $invoice) => $invoice->amountHt()), 2),
+            'outstanding_ttc' => round($outstanding->sum(fn (Invoice $invoice) => $invoice->amountTtc()), 2),
+            'next_session' => $nextSession,
+        ];
     }
 }

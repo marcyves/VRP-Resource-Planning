@@ -13,6 +13,12 @@
             'icon' => 'layers',
         ],
         [
+            'href' => $base.'?panel=billing',
+            'label' => __('messages.billing'),
+            'active' => $panel === 'billing',
+            'icon' => 'receipt',
+        ],
+        [
             'href' => $base.'?panel=groups',
             'label' => \App\Support\SchoolContext::msg($school, 'groups'),
             'active' => $panel === 'groups',
