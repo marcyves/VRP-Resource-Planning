@@ -28,7 +28,9 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(RouteServiceProvider::HOME);
+        // Login lands on the user's homePath (/home for tenant users),
+        // not the legacy Breeze RouteServiceProvider::HOME (/planning).
+        $response->assertRedirect(route('home'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

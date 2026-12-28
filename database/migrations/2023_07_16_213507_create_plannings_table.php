@@ -18,8 +18,8 @@ return new class extends Migration
             $table->dateTime('end');
             $table->string('location');
             $table->foreignIdFor(Group::class)->constrained()
-            ->onUpdate('cascade')   
-            ->onDelete('restrict');
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Status;
 use App\Models\User;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Auth\Events\Registered;
@@ -39,10 +40,16 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        // Legacy self-registration creates a plain user without tenant
+        // context (see documentation: keep VRP_ALLOW_REGISTRATION=false
+        // for managed deployments). status_id and mode are NOT NULL, so
+        // give the least-privileged defaults instead of crashing.
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'status_id' => Status::READER,
+            'mode' => 'Browse',
         ]);
 
         event(new Registered($user));

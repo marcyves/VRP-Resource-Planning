@@ -1,10 +1,9 @@
 <?php
 
+use App\Models\Company;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-
-use App\Models\Company;
 
 return new class extends Migration
 {
@@ -14,9 +13,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('schools', function (Blueprint $table) {
-                $table->foreignIdFor(Company::class)->constrained()
-                ->onUpdate('cascade')   
-                ->onDelete('restrict'); 
+            $table->foreignIdFor(Company::class)->constrained()
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
         });
     }
 

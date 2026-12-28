@@ -17,9 +17,9 @@ class DatabaseSeeder extends Seeder
             CompanySeeder::class,
             UserSeeder::class,
         ]);
-//        SchoolSeeder::class,
-//        ProgramSeeder::class,
-//        CourseSeeder::class,
-//        GroupSeeder::class,
+        //        SchoolSeeder::class,
+        //        ProgramSeeder::class,
+        //        CourseSeeder::class,
+        //        GroupSeeder::class,
     }
 }

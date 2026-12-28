@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\Course;
 use App\Models\Group;
 use App\Models\Planning;
@@ -17,6 +18,8 @@ class PlanningViewTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $companyId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -25,11 +28,15 @@ class PlanningViewTest extends TestCase
             StatusSeeder::class,
             CompanySeeder::class,
         ]);
+
+        // Auto-increment ids drift between tests (transaction rollback does
+        // not reset them): never hard-code the seeded company id.
+        $this->companyId = (int) Company::query()->where('bill_prefix', 'XDM')->value('id');
     }
 
     public function test_planning_index_defaults_to_month_view(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
 
         $this->actingAs($user)
             ->get(route('planning.index'))
@@ -42,7 +49,7 @@ class PlanningViewTest extends TestCase
 
     public function test_planning_index_week_view_renders_seven_day_row(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
 
         $this->actingAs($user)
             ->withSession([
@@ -54,15 +61,16 @@ class PlanningViewTest extends TestCase
             ->assertOk()
             ->assertSee('week-agenda', false)
             ->assertSee('view=week', false)
-            ->assertSee('2026-08-17', false)
-            ->assertSee('2026-08-23', false)
+            // ISO dates only appear on create buttons (Edit mode + course
+            // selected, covered below); here the period title proves the week.
+            ->assertSee('17–23', false)
             ->assertSee('8h', false)
             ->assertSee('20h', false);
     }
 
     public function test_planning_previous_in_week_view_goes_back_one_week(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
 
         $this->actingAs($user)
             ->withSession([
@@ -80,9 +88,9 @@ class PlanningViewTest extends TestCase
 
     public function test_week_view_matches_sessions_by_full_date_not_day_number(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
-        $school = School::factory()->create(['company_id' => 2]);
-        $program = Program::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
+        $program = Program::factory()->create(['company_id' => $this->companyId]);
         $course = Course::factory()->create([
             'school_id' => $school->id,
             'program_id' => $program->id,
@@ -95,7 +103,7 @@ class PlanningViewTest extends TestCase
             'year' => 2026,
             'short_name' => 'AUG1',
         ]);
-        $group = Group::factory()->create(['company_id' => 2]);
+        $group = Group::factory()->create(['company_id' => $this->companyId]);
 
         Planning::create([
             'begin' => '2026-09-01 10:00:00',
@@ -128,16 +136,16 @@ class PlanningViewTest extends TestCase
 
     public function test_month_view_shows_sessions_in_calendar_year_even_when_course_year_differs(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
-        $school = School::factory()->create(['company_id' => 2]);
-        $program = Program::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
+        $program = Program::factory()->create(['company_id' => $this->companyId]);
         $course = Course::factory()->create([
             'school_id' => $school->id,
             'program_id' => $program->id,
             'year' => 2026,
             'short_name' => 'C2026',
         ]);
-        $group = Group::factory()->create(['company_id' => 2]);
+        $group = Group::factory()->create(['company_id' => $this->companyId]);
 
         Planning::create([
             'begin' => '2027-01-15 10:00:00',
@@ -159,9 +167,10 @@ class PlanningViewTest extends TestCase
 
     public function test_week_view_offers_slot_create_buttons_when_course_selected(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
-        $school = School::factory()->create(['company_id' => 2]);
-        $program = Program::factory()->create(['company_id' => 2]);
+        // Slot create buttons only render in Edit mode with a course selected.
+        $user = User::factory()->create(['company_id' => $this->companyId, 'mode' => 'Edit']);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
+        $program = Program::factory()->create(['company_id' => $this->companyId]);
         $course = Course::factory()->create([
             'school_id' => $school->id,
             'program_id' => $program->id,
@@ -182,9 +191,9 @@ class PlanningViewTest extends TestCase
 
     public function test_start_create_from_week_slot_presets_hour(): void
     {
-        $user = User::factory()->create(['company_id' => 2]);
-        $school = School::factory()->create(['company_id' => 2]);
-        $program = Program::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
+        $program = Program::factory()->create(['company_id' => $this->companyId]);
         $course = Course::factory()->create([
             'school_id' => $school->id,
             'program_id' => $program->id,

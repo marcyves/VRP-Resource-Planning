@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -14,6 +14,7 @@ class Group extends Model
     use HasFactory;
 
     public $timestamps = false;
+
     public $fillable = ['name', 'short_name', 'size', 'company_id', 'active', 'year'];
 
     protected $casts = [
@@ -76,7 +77,7 @@ class Group extends Model
         return $query->get();
     }
 
-     /**
+    /**
      * Create a new Eloquent Collection instance.
      *
      * @param  array<int, \Illuminate\Database\Eloquent\Model>  $models
@@ -86,5 +87,4 @@ class Group extends Model
     {
         return new PlanningCollection($models);
     }
-
 }

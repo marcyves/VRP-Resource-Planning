@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Program;
 use App\Models\Course;
+use App\Models\Program;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -62,7 +62,7 @@ class ProgramController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(String $program_id)
+    public function show(string $program_id)
     {
         $program = $this->companyProgram($program_id);
         $courses = Course::getProgramCoursesForCompany($program_id)
@@ -79,7 +79,7 @@ class ProgramController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(String $program_id)
+    public function edit(string $program_id)
     {
         $program = $this->companyProgram($program_id);
 
@@ -89,7 +89,7 @@ class ProgramController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, String $program_id)
+    public function update(Request $request, string $program_id)
     {
         $validated = $request->validate([
             'name' => 'required|max:80',
@@ -115,7 +115,7 @@ class ProgramController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(String $program_id)
+    public function destroy(string $program_id)
     {
         $program = $this->companyProgram($program_id);
         $program->delete();

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('schools', function (Blueprint $table) {
-            $table->string('address')->nullable();  
+            $table->string('address')->nullable();
             $table->string('city')->nullable();
             $table->string('zip')->nullable();
             $table->string('country')->nullable();
@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('email')->nullable();
             $table->string('website')->nullable();
             $table->string('logo')->nullable();
-            $table->text('description')->nullable();    
+            $table->text('description')->nullable();
         });
     }
 

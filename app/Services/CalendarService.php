@@ -2,38 +2,41 @@
 
 namespace App\Services;
 
-use ICal\ICal;
-use Exception;
-use App\Models\Planning;
+use App\Models\CalendarSource;
 use App\Models\Course;
 use App\Models\Group;
-use App\Models\CalendarSource;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
+use App\Models\Planning;
 use App\Support\SafeRemoteUrl;
+use Exception;
+use ICal\ICal;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class CalendarService
 {
     public function getFirstEventDetails(CalendarSource $source): array
     {
-        $target = $source->url ?: storage_path('app/' . $source->storage_path);
+        $target = $source->url ?: storage_path('app/'.$source->storage_path);
         $this->assertSafeRemoteTarget($target);
         $ical = new \ICal\ICal($target, [
             'defaultTimeZone' => 'Europe/Paris',
         ]);
         $event = $ical->events()[0] ?? null;
 
-        if (!$event) return [];
+        if (! $event) {
+            return [];
+        }
 
         return [
-            'summary'     => $event->summary,
+            'summary' => $event->summary,
             'description' => $event->description,
-            'location'    => $event->location,
-            'start'       => Carbon::parse($event->dtstart)->setTimezone('Europe/Paris')->format('d/m/Y H:i'),
-            'end'         => Carbon::parse($event->dtend)->setTimezone('Europe/Paris')->format('d/m/Y H:i'),
+            'location' => $event->location,
+            'start' => Carbon::parse($event->dtstart)->setTimezone('Europe/Paris')->format('d/m/Y H:i'),
+            'end' => Carbon::parse($event->dtend)->setTimezone('Europe/Paris')->format('d/m/Y H:i'),
         ];
     }
+
     /**
      * Extrait les titres uniques (SUMMARY, DESCRIPTION, etc.) d'un fichier ICS pour le mapping.
      */
@@ -43,17 +46,17 @@ class CalendarService
             $target = $source->url;
         } else {
             // On construit le chemin absolu vers le dossier storage
-            $target = storage_path('app/' . $source->storage_path);
+            $target = storage_path('app/'.$source->storage_path);
 
-            if (!file_exists($target)) {
-                throw new \Exception("Le fichier physique est introuvable à l'adresse : " . $target);
+            if (! file_exists($target)) {
+                throw new \Exception("Le fichier physique est introuvable à l'adresse : ".$target);
             }
         }
 
         $this->assertSafeRemoteTarget($target);
 
         $ical = new ICal($target, [
-            'defaultSpan'     => 2,
+            'defaultSpan' => 2,
             'defaultTimeZone' => 'Europe/Paris',
         ]);
 
@@ -74,35 +77,35 @@ class CalendarService
             if ($source->url) {
                 $target = $source->url;
             } else {
-                $target = storage_path('app/' . $source->storage_path);
+                $target = storage_path('app/'.$source->storage_path);
             }
         } else {
             // Backward compatibility for string paths
             if (filter_var($source, FILTER_VALIDATE_URL)) {
                 $target = $source;
             } else {
-                $target = Storage::path('calendars/' . $source);
+                $target = Storage::path('calendars/'.$source);
             }
         }
 
         $this->assertSafeRemoteTarget($target);
 
-        if (!filter_var($target, FILTER_VALIDATE_URL) && !file_exists($target)) {
-            throw new \Exception("Fichier introuvable : " . $target);
+        if (! filter_var($target, FILTER_VALIDATE_URL) && ! file_exists($target)) {
+            throw new \Exception('Fichier introuvable : '.$target);
         }
 
         $ical = new ICal($target, [
-            'defaultSpan'     => 2,
+            'defaultSpan' => 2,
             'defaultTimeZone' => 'Europe/Paris',
         ]);
 
         return array_map(function ($event) {
             return [
-                'summary'     => $event->summary ?? 'Sans titre',
+                'summary' => $event->summary ?? 'Sans titre',
                 'description' => $event->description ?? '',
-                'location'    => $event->location ?? '',
-                'start'       => Carbon::parse($event->dtstart)->setTimezone('Europe/Paris')->format('Y-m-d H:i:s'),
-                'end'         => Carbon::parse($event->dtend)->setTimezone('Europe/Paris')->format('Y-m-d H:i:s'),
+                'location' => $event->location ?? '',
+                'start' => Carbon::parse($event->dtstart)->setTimezone('Europe/Paris')->format('Y-m-d H:i:s'),
+                'end' => Carbon::parse($event->dtend)->setTimezone('Europe/Paris')->format('Y-m-d H:i:s'),
             ];
         }, $ical->events());
     }
@@ -122,17 +125,19 @@ class CalendarService
                 $label = $event[$sourceField] ?? $event['summary'];
                 $mapping = $mappings[$label] ?? null;
 
-                if (!$mapping) {
+                if (! $mapping) {
                     $stats['skipped']++;
+
                     continue;
                 }
 
                 // Mapping is now an array: ['course_id' => X, 'group_id' => Y]
                 $courseId = $mapping['course_id'] ?? null;
-                $groupId  = $mapping['group_id'] ?? null;
+                $groupId = $mapping['group_id'] ?? null;
 
-                if (!$courseId && !$groupId) {
+                if (! $courseId && ! $groupId) {
                     $stats['skipped']++;
+
                     continue;
                 }
 
@@ -152,7 +157,7 @@ class CalendarService
                     }
                 }
 
-                if ($groupId && !$courseId) {
+                if ($groupId && ! $courseId) {
                     $group = Group::forCompany((int) $companyId)->find($groupId);
                     if ($group) {
                         $firstCourse = $group->getCourses()->first();
@@ -166,7 +171,7 @@ class CalendarService
 
                 if ($courseId || $groupId) {
                     // Si on a le groupe mais pas le cours, on cherche le premier cours associé au groupe
-                    if ($groupId && !$courseId) {
+                    if ($groupId && ! $courseId) {
                         $group = Group::forCompany((int) $companyId)->find($groupId);
                         if ($group) {
                             $firstCourse = $group->getCourses()->first();
@@ -180,8 +185,9 @@ class CalendarService
 
                     // Si on a le cours mais pas le groupe, on essaie de trouver un groupe valide ou on skip
                     // (La table demandant les deux, on ne peut pas insérer sans group_id)
-                    if (!$courseId || !$groupId) {
+                    if (! $courseId || ! $groupId) {
                         $stats['skipped']++;
+
                         continue;
                     }
 
@@ -197,15 +203,15 @@ class CalendarService
                         ->where('end', '>', $event['start'])
                         ->exists();
 
-                    if (!$exists) {
+                    if (! $exists) {
                         Planning::create([
                             'calendar_source_id' => $source->id,
-                            'course_id'          => $courseId,
-                            'group_id'           => $groupId,
-                            'begin'              => $event['start'],
-                            'end'                => $event['end'],
-                            'location'           => $event['location'] ?? '',
-                            'billable_rate'      => 1,
+                            'course_id' => $courseId,
+                            'group_id' => $groupId,
+                            'begin' => $event['start'],
+                            'end' => $event['end'],
+                            'location' => $event['location'] ?? '',
+                            'billable_rate' => 1,
                         ]);
                         $stats['created']++;
                     } else {
@@ -215,6 +221,7 @@ class CalendarService
                     $stats['skipped']++;
                 }
             }
+
             return $stats;
         });
     }

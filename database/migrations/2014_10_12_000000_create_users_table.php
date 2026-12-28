@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('password');
             $table->string('photo')->nullable();
             $table->foreignIdFor(Status::class)->constrained()
-                ->onUpdate('cascade')   
+                ->onUpdate('cascade')
                 ->onDelete('cascade');
             $table->rememberToken();
             $table->timestamps();

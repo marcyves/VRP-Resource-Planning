@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\Course;
 use App\Models\Program;
 use App\Models\School;
@@ -15,6 +16,8 @@ class CourseFormTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $companyId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -23,6 +26,10 @@ class CourseFormTest extends TestCase
             StatusSeeder::class,
             CompanySeeder::class,
         ]);
+
+        // Auto-increment ids drift between tests (transaction rollback does
+        // not reset them): never hard-code the seeded company id.
+        $this->companyId = (int) Company::query()->where('bill_prefix', 'XDM')->value('id');
     }
 
     public function test_create_form_shows_volume_line_and_ttc_rate_default(): void
@@ -131,9 +138,9 @@ class CourseFormTest extends TestCase
      */
     private function makeUserAndSchool(): array
     {
-        $user = User::factory()->create(['company_id' => 2]);
-        $school = School::factory()->create(['company_id' => 2]);
-        $program = Program::factory()->create(['company_id' => 2]);
+        $user = User::factory()->create(['company_id' => $this->companyId]);
+        $school = School::factory()->create(['company_id' => $this->companyId]);
+        $program = Program::factory()->create(['company_id' => $this->companyId]);
 
         return [$user, $school, $program];
     }

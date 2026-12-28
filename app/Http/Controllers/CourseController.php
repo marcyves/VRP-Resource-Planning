@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Utility\Tools;
 use App\Models\Course;
-use App\Models\School;
 use App\Models\Program;
+use App\Models\School;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -77,7 +77,7 @@ class CourseController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create(String $school_id)
+    public function create(string $school_id)
     {
         $school = $this->companySchool($school_id);
         $programs = Program::forCurrentCompany()->orderBy('name')->get();
@@ -88,7 +88,7 @@ class CourseController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, String $school_id)
+    public function store(Request $request, string $school_id)
     {
         $school = $this->companySchool($school_id);
 
@@ -123,7 +123,7 @@ class CourseController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(String $course_id)
+    public function show(string $course_id)
     {
         $this->companyCourse($course_id);
         $course = Course::getCourseDetails($course_id);
@@ -158,7 +158,7 @@ class CourseController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(String $course_id)
+    public function edit(string $course_id)
     {
         $this->companyCourse($course_id);
         $course = Course::getCourseDetails($course_id);
@@ -173,7 +173,7 @@ class CourseController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, String $course_id)
+    public function update(Request $request, string $course_id)
     {
         $this->normalizeCourseDecimals($request);
         $request->validate($this->courseRules());
@@ -207,7 +207,7 @@ class CourseController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(String $course_id)
+    public function destroy(string $course_id)
     {
         try {
             $course = $this->companyCourse($course_id);

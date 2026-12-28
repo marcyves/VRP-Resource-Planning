@@ -30,8 +30,8 @@ class CalendarMatcher
 
         return [
             'course_id' => $matchedCourse?->id,
-            'group_id'  => $matchedGroup?->id,
-            'is_valid'  => $matchedCourse !== null // Valide si au moins le cours est trouvé
+            'group_id' => $matchedGroup?->id,
+            'is_valid' => $matchedCourse !== null, // Valide si au moins le cours est trouvé
         ];
     }
 }

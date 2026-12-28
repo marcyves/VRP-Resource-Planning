@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Models\Course;
+use App\Models\Company;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,9 +18,12 @@ class GroupFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => 'Group: '.rand(1,10),
-            'course_id' => fake()->randomElement(Course::all()),
+            'name' => 'Group: '.rand(1, 10),
+            'company_id' => Company::factory(),
+            'short_name' => 'GRP',
             'size' => 15,
+            'active' => true,
+            'year' => '2026',
         ];
     }
 }

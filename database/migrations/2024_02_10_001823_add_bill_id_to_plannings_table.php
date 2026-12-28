@@ -1,10 +1,9 @@
 <?php
 
+use App\Models\Invoice;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-
-use App\Models\Invoice;
 
 return new class extends Migration
 {
@@ -15,8 +14,8 @@ return new class extends Migration
     {
         Schema::table('plannings', function (Blueprint $table) {
             $table->foreignIdFor(Invoice::class)->nullable()->constrained()
-            ->onUpdate('cascade')   
-            ->onDelete('restrict');    
+                ->onUpdate('cascade')
+                ->onDelete('restrict');
         });
     }
 
