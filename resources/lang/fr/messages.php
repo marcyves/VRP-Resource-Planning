@@ -681,6 +681,8 @@ return [
     'group_updated_success' => 'Groupe modifié avec succès.',
     'group_deleted_success' => 'Groupe effacé avec succès.',
     'group_delete_in_use' => 'Le groupe ne peut être effacé, il est utilisé dans un cours.',
+    'program_deleted_success' => 'Programme effacé avec succès.',
+    'program_delete_in_use' => 'Le programme ne peut être effacé, il contient des cours.',
     'planning_session_saved_success' => 'Session de cours enregistrée avec succès le :date.',
     'planning_session_save_error' => 'Erreur lors de l\'enregistrement d\'une session de cours.',
     'planning_session_updated_success' => 'Session modifiée avec succès.',

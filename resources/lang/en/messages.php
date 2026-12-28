@@ -665,6 +665,8 @@ return [
     'group_updated_success' => 'Group updated successfully.',
     'group_deleted_success' => 'Group deleted successfully.',
     'group_delete_in_use' => 'The group cannot be deleted because it is used in a course.',
+    'program_deleted_success' => 'Program deleted successfully.',
+    'program_delete_in_use' => 'The program cannot be deleted because it contains courses.',
     'planning_session_saved_success' => 'Course session saved successfully on :date.',
     'planning_session_save_error' => 'Error while saving a course session.',
     'planning_session_updated_success' => 'Session updated successfully.',

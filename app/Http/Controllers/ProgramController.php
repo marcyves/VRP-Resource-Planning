@@ -118,7 +118,18 @@ class ProgramController extends Controller
     public function destroy(string $program_id)
     {
         $program = $this->companyProgram($program_id);
-        $program->delete();
+
+        try {
+            $program->delete();
+
+            session()->flash('success', __('messages.program_deleted_success'));
+        } catch (\Exception $e) {
+            if ($e->getCode() == 23000) {
+                session()->flash('danger', __('messages.program_delete_in_use'));
+            } else {
+                session()->flash('danger', $e->getMessage());
+            }
+        }
 
         return redirect(route('program.index'));
     }
